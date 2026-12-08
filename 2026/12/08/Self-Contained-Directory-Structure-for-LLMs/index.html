@@ -19,28 +19,29 @@
   <meta name="author" content="Jifeng Wu">
   <meta name="keywords" content="">
   
-    <meta name="description" content="How to run vLLM directly from a local clone with editable Python code while using precompiled native libraries from a nightly wheel — no full source compilation required.">
+    <meta name="description" content="An explicit, self-contained directory structure for LLMs—embedded byte-level tokenization, lean PyTorch modules with explicit in-place KV caching, and a state_dict-mirrored weight tree—for humans and">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Local CUDA vLLM Setup for Python-Only Development Using a Precompiled Wheel">
-<meta property="og:url" content="https://jifengwu2k.github.io/2026/05/19/Local-CUDA-vLLM-Setup-for-Python-Only-Development/index.html">
+<meta property="og:title" content="Self-Contained Directory Structure for LLMs">
+<meta property="og:url" content="https://jifengwu2k.github.io/2026/12/08/Self-Contained-Directory-Structure-for-LLMs/index.html">
 <meta property="og:site_name" content="Jifeng Wu&#39;s Personal Website">
-<meta property="og:description" content="How to run vLLM directly from a local clone with editable Python code while using precompiled native libraries from a nightly wheel — no full source compilation required.">
+<meta property="og:description" content="An explicit, self-contained directory structure for LLMs—embedded byte-level tokenization, lean PyTorch modules with explicit in-place KV caching, and a state_dict-mirrored weight tree—for humans and">
 <meta property="og:locale" content="en_US">
-<meta property="article:published_time" content="2026-05-19T04:00:00.000Z">
-<meta property="article:modified_time" content="2026-08-28T20:18:28.311Z">
+<meta property="article:published_time" content="2026-12-08T05:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-08T05:00:00.000Z">
 <meta property="article:author" content="Jifeng Wu">
-<meta property="article:tag" content="linux">
+<meta property="article:tag" content="coding-guidelines">
+<meta property="article:tag" content="data-structures">
+<meta property="article:tag" content="huggingface">
 <meta property="article:tag" content="llm">
 <meta property="article:tag" content="machine-learning">
 <meta property="article:tag" content="python">
+<meta property="article:tag" content="pytorch">
 <meta property="article:tag" content="reference">
-<meta property="article:tag" content="systems">
-<meta property="article:tag" content="vllm">
 <meta name="twitter:card" content="summary_large_image">
   
   
   
-  <title>Local CUDA vLLM Setup for Python-Only Development Using a Precompiled Wheel - Jifeng Wu&#39;s Personal Website</title>
+  <title>Self-Contained Directory Structure for LLMs - Jifeng Wu&#39;s Personal Website</title>
 
   <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
 
@@ -335,7 +336,7 @@
       <div class="banner-text text-center fade-in-up">
         <div class="h2">
           
-            <span id="subtitle">Local CUDA vLLM Setup for Python-Only Development Using a Precompiled Wheel</span>
+            <span id="subtitle">Self-Contained Directory Structure for LLMs</span>
           
         </div>
 
@@ -351,8 +352,8 @@
     
       <span class="post-meta">
         <i class="iconfont icon-date-fill" aria-hidden="true"></i>
-        <time datetime="2026-05-19 00:00" pubdate>
-          May 19, 2026
+        <time datetime="2026-12-08 00:00" pubdate>
+          December 8, 2026
         </time>
       </span>
     
@@ -363,7 +364,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          4.2k words
+          3k words
         
       </span>
     
@@ -374,7 +375,7 @@
         
         
         
-          36 mins
+          25 mins
         
       </span>
     
@@ -413,110 +414,34 @@
       <div class="container nopadding-x-md" id="board-ctn">
         <div id="board">
           <article class="post-content mx-auto">
-            <h1 id="seo-header">Local CUDA vLLM Setup for Python-Only Development Using a Precompiled Wheel</h1>
+            <h1 id="seo-header">Self-Contained Directory Structure for LLMs</h1>
             
             
               <div class="markdown-body">
                 
-                <p>This guide shows how to:</p>
+                <p>An explicit, self-contained directory structure for LLMs that lets both humans and agents directly read and write any part of a model’s tokenizer, architecture, or weights. It serves as a clean starting point for repurposing, fine-tuning, or optimizing LLMs for specific deployments.</p>
+<p>All Python code in the directory adheres to <a href="https://jifengwu2k.github.io/static/coding-guidelines/python/AGENTS.md"><code>https://jifengwu2k.github.io/static/coding-guidelines/python/AGENTS.md</code></a>. Avoid introducing third-party dependencies beyond <code>torch</code>, <code>typing</code>, and data structure libraries (e.g., <code>sortedcontainers</code>).</p>
+<h2 id="tokenizer-py"><a href="#tokenizer-py" class="headerlink" title="tokenizer.py"></a><code>tokenizer.py</code></h2><p>A self-contained module supplying the following two entrypoint functions:</p>
 <ul>
-<li>run <code>vllm</code> directly from a local clone</li>
-<li>make <strong>Python-only</strong> code changes in the repo</li>
-<li>use precompiled native libraries from a nightly wheel</li>
+<li><code>encode(text: List[Text]) -&gt; Dict[Text, torch.Tensor]</code></li>
+<li><code>decode(ids: torch.Tensor, skip_special_tokens: bool) -&gt; List[Text]</code></li>
 </ul>
-<p>This is useful when you want:</p>
+<p>Guidelines:</p>
 <ul>
-<li>editable Python code from your clone</li>
-<li>working native extensions (<code>vllm._C</code>, etc.)</li>
-<li>no full source compilation</li>
+<li>No external data files. Embed all data directly in <code>tokenizer.py</code> as module-level constants.</li>
+<li>Convert <code>text</code> into raw UTF-8 bytes and operate on that.</li>
+<li>Implement helper functions as required.</li>
+<li>Avoid using regular expressions, and prefer automata over hand-written imperative string scanners.</li>
+<li>Prefer a streaming generator pipeline that scans bytes once and in <code>O(n)</code> time.</li>
 </ul>
-<h2 id="Install-uv"><a href="#Install-uv" class="headerlink" title="Install uv"></a>Install <code>uv</code></h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">curl -LsSf https://astral.sh/uv/install.sh | sh<br></code></pre></td></tr></table></figure>
-
-<h2 id="Clone-vllm"><a href="#Clone-vllm" class="headerlink" title="Clone vllm"></a>Clone <code>vllm</code></h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">git <span class="hljs-built_in">clone</span> https://github.com/vllm-project/vllm.git<br><span class="hljs-built_in">cd</span> vllm<br></code></pre></td></tr></table></figure>
-
-<h2 id="Create-and-activate-a-virtual-environment"><a href="#Create-and-activate-a-virtual-environment" class="headerlink" title="Create and activate a virtual environment"></a>Create and activate a virtual environment</h2><p>From the repo root:</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">uv venv --python 3.12 --seed<br><span class="hljs-built_in">source</span> .venv/bin/activate<br></code></pre></td></tr></table></figure>
-
-<h2 id="Inspect-available-nightly-wheel-variants"><a href="#Inspect-available-nightly-wheel-variants" class="headerlink" title="Inspect available nightly wheel variants"></a>Inspect available nightly wheel variants</h2><p>Check the nightly index:</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">curl -L https://wheels.vllm.ai/nightly/<br></code></pre></td></tr></table></figure>
-
-<p>Example output:</p>
-<figure class="highlight html"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs html"><span class="hljs-meta">&lt;!DOCTYPE <span class="hljs-keyword">html</span>&gt;</span><br><span class="hljs-tag">&lt;<span class="hljs-name">html</span>&gt;</span><br>  <span class="hljs-comment">&lt;!-- Generated on 2026-05-19T03:30:43.127052 (commit 287471b99442b44c5a16c4d70b0f3e178dd52732) --&gt;</span><br>  <span class="hljs-tag">&lt;<span class="hljs-name">meta</span> <span class="hljs-attr">name</span>=<span class="hljs-string">&quot;pypi:repository-version&quot;</span> <span class="hljs-attr">content</span>=<span class="hljs-string">&quot;1.0&quot;</span>&gt;</span><br>  <span class="hljs-tag">&lt;<span class="hljs-name">body</span>&gt;</span><br>    <span class="hljs-tag">&lt;<span class="hljs-name">a</span> <span class="hljs-attr">href</span>=<span class="hljs-string">&quot;cpu/&quot;</span>&gt;</span>cpu/<span class="hljs-tag">&lt;/<span class="hljs-name">a</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">br</span>/&gt;</span><br>    <span class="hljs-tag">&lt;<span class="hljs-name">a</span> <span class="hljs-attr">href</span>=<span class="hljs-string">&quot;cu129/&quot;</span>&gt;</span>cu129/<span class="hljs-tag">&lt;/<span class="hljs-name">a</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">br</span>/&gt;</span><br>    <span class="hljs-tag">&lt;<span class="hljs-name">a</span> <span class="hljs-attr">href</span>=<span class="hljs-string">&quot;cu130/&quot;</span>&gt;</span>cu130/<span class="hljs-tag">&lt;/<span class="hljs-name">a</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">br</span>/&gt;</span><br>    <span class="hljs-tag">&lt;<span class="hljs-name">a</span> <span class="hljs-attr">href</span>=<span class="hljs-string">&quot;vllm/&quot;</span>&gt;</span>vllm/<span class="hljs-tag">&lt;/<span class="hljs-name">a</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">br</span>/&gt;</span><br>  <span class="hljs-tag">&lt;/<span class="hljs-name">body</span>&gt;</span><br><span class="hljs-tag">&lt;/<span class="hljs-name">html</span>&gt;</span><br></code></pre></td></tr></table></figure>
-
-<p>Notes:</p>
+<h2 id="model-py"><a href="#model-py" class="headerlink" title="model.py"></a><code>model.py</code></h2><p>A self-contained module defining the model’s <code>torch.nn.Module</code> classes:</p>
 <ul>
-<li><code>cu129</code> &#x3D; CUDA 12.9 wheel variant</li>
-<li><code>cu130</code> &#x3D; CUDA 13.0 wheel variant</li>
-<li>the HTML comment contains the latest built nightly commit</li>
+<li>Minimal skeletal modules: Direct <code>torch.nn.Module</code> subclasses composing standard <code>torch.nn</code> building blocks (<code>nn.Embedding</code>, <code>nn.Linear</code>, <code>nn.ModuleList</code>, etc.) so submodule attribute paths match <code>state_dict</code> keys 1-to-1.</li>
+<li>Minimal <code>__init__</code> (no config objects; precompute static buffers): Initializes only the child modules, <code>nn.Parameter</code>s (with their shapes and <code>requires_grad</code> flags), persistent buffers, non-persistent buffers, and instance attributes referenced by <code>forward</code>, while hoisting all input-independent tensor calculations (such as full-context RoPE <code>cos</code>&#x2F;<code>sin</code> tables) into <code>__init__</code> as precomputed non-persistent buffers. Values invariant across all instances of a module class are written directly as literals rather than threaded through a <code>Config</code> object; only values that vary across instances of the same class become constructor parameters.</li>
+<li>Lean <code>forward</code> (input-dependent math only; explicit in-place KV cache): Executes only input-dependent tensor operations with <code>torch</code> &#x2F; <code>torch.nn.functional</code>, with auxiliary helpers inlined, unused branches, callback hooks, and redundant shape&#x2F;device validation removed, and static schedules or unused prefix index tensors never allocated or recomputed per step, returning a fixed tensor output rather than flag-dependent tuples or dataclasses. Accept the KV cache as an explicit, <code>None</code>-able tensor parameter (<code>Optional[torch.Tensor]</code>) that is written to in place when provided and skipped when <code>None</code>, avoiding opaque <code>Cache</code> wrappers while keeping <code>forward</code>‘s return signature invariant.</li>
 </ul>
-<h2 id="Pick-a-CUDA-variant"><a href="#Pick-a-CUDA-variant" class="headerlink" title="Pick a CUDA variant"></a>Pick a CUDA variant</h2><p>For a server with CUDA 13.0 support, use:</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">cu130<br></code></pre></td></tr></table></figure>
-
-<p>To inspect that variant:</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">curl -L https://wheels.vllm.ai/nightly/cu130/vllm/metadata.json<br></code></pre></td></tr></table></figure>
-
-<p>Example output:</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><code class="hljs json"><span class="hljs-punctuation">[</span><br>  <span class="hljs-punctuation">&#123;</span><br>    <span class="hljs-attr">&quot;package_name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;vllm&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;version&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;0.21.1rc1.dev89+g287471b99&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;python_tag&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;cp38&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;abi_tag&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;abi3&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;platform_tag&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;manylinux_2_24_aarch64&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;filename&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;vllm-0.21.1rc1.dev89+g287471b99-cp38-abi3-manylinux_2_24_aarch64.whl&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;path&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;../../../287471b99442b44c5a16c4d70b0f3e178dd52732/vllm-0.21.1rc1.dev89%2Bg287471b99-cp38-abi3-manylinux_2_24_aarch64.whl&quot;</span><br>  <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-punctuation">&#123;</span><br>    <span class="hljs-attr">&quot;package_name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;vllm&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;version&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;0.21.1rc1.dev89+g287471b99&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;python_tag&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;cp38&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;abi_tag&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;abi3&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;platform_tag&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;manylinux_2_24_x86_64&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;filename&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;vllm-0.21.1rc1.dev89+g287471b99-cp38-abi3-manylinux_2_24_x86_64.whl&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;path&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;../../../287471b99442b44c5a16c4d70b0f3e178dd52732/vllm-0.21.1rc1.dev89%2Bg287471b99-cp38-abi3-manylinux_2_24_x86_64.whl&quot;</span><br>  <span class="hljs-punctuation">&#125;</span><br><span class="hljs-punctuation">]</span><br></code></pre></td></tr></table></figure>
-
-<p>Choose the entry matching your machine.</p>
-<p>For a typical Linux x86_64 server, select:</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs json"><span class="hljs-attr">&quot;platform_tag&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;manylinux_2_24_x86_64&quot;</span><br></code></pre></td></tr></table></figure>
-
-<h3 id="Python-tag-note"><a href="#Python-tag-note" class="headerlink" title="Python tag note"></a>Python tag note</h3><p>You may see:</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">cp38-abi3<br></code></pre></td></tr></table></figure>
-
-<p>That is okay for Python 3.12 because the wheel uses the stable ABI.</p>
-<h2 id="Download-the-wheel-file-manually"><a href="#Download-the-wheel-file-manually" class="headerlink" title="Download the wheel file manually"></a>Download the wheel file manually</h2><p>Using the <code>x86_64</code> entry above:</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">curl -L <span class="hljs-string">&quot;https://wheels.vllm.ai/nightly/cu130/vllm/&lt;path&gt;&quot;</span> -o /tmp/vllm-cu130.whl<br></code></pre></td></tr></table></figure>
-
-<h2 id="Sanity-check-the-wheel-contents"><a href="#Sanity-check-the-wheel-contents" class="headerlink" title="Sanity-check the wheel contents"></a>Sanity-check the wheel contents</h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">python -m zipfile -l /tmp/vllm-cu130.whl | <span class="hljs-built_in">head</span> -40<br></code></pre></td></tr></table></figure>
-
-<p>You should see native libraries such as:</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text">vllm/_C.abi3.so<br>vllm/_C_stable_libtorch.abi3.so<br>vllm/_moe_C.abi3.so<br>vllm/_flashmla_C.abi3.so<br>vllm/cumem_allocator.abi3.so<br>vllm/spinloop.abi3.so<br></code></pre></td></tr></table></figure>
-
-<p>If you see a <code>BrokenPipeError</code> at the end because of <code>| head</code>, that is harmless.</p>
-<h2 id="Install-vLLM-editable-using-the-exact-wheel-file"><a href="#Install-vLLM-editable-using-the-exact-wheel-file" class="headerlink" title="Install vLLM editable using the exact wheel file"></a>Install vLLM editable using the exact wheel file</h2><p>Set the environment variables:</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">export</span> VLLM_USE_PRECOMPILED=1<br><span class="hljs-built_in">export</span> VLLM_PRECOMPILED_WHEEL_LOCATION=/tmp/vllm-cu130.whl<br></code></pre></td></tr></table></figure>
-
-<p>Then install:</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">uv pip install -U -e . --torch-backend=cu130<br></code></pre></td></tr></table></figure>
-
-<p>Why use <code>VLLM_PRECOMPILED_WHEEL_LOCATION</code>?</p>
-<ul>
-<li>it bypasses flaky automatic wheel selection logic</li>
-<li>it forces the build to use the exact wheel you downloaded</li>
-<li>it still installs the package in editable mode from your local repo</li>
-</ul>
-<h2 id="Verify-that-Python-loads-from-your-clone"><a href="#Verify-that-Python-loads-from-your-clone" class="headerlink" title="Verify that Python loads from your clone"></a>Verify that Python loads from your clone</h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">python -c <span class="hljs-string">&quot;import vllm, inspect; print(inspect.getfile(vllm))&quot;</span><br></code></pre></td></tr></table></figure>
-
-<p>Expected result:</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">/home/ubuntu/vllm/vllm/__init__.py<br></code></pre></td></tr></table></figure>
-
-<p>This confirms that Python code is coming from your local clone.</p>
-<h2 id="Verify-that-the-native-extension-loads"><a href="#Verify-that-the-native-extension-loads" class="headerlink" title="Verify that the native extension loads"></a>Verify that the native extension loads</h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">python -c <span class="hljs-string">&quot;import vllm._C; print(&#x27;ok&#x27;)&quot;</span><br></code></pre></td></tr></table></figure>
-
-<p>Expected output:</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">ok<br></code></pre></td></tr></table></figure>
-
-<p>This confirms that the precompiled native library is usable.</p>
-<h2 id="Verify-the-CLI-works"><a href="#Verify-the-CLI-works" class="headerlink" title="Verify the CLI works"></a>Verify the CLI works</h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">vllm --<span class="hljs-built_in">help</span><br></code></pre></td></tr></table></figure>
-
-<p>If this works, the setup is ready.</p>
-<h2 id="Run-the-server"><a href="#Run-the-server" class="headerlink" title="Run the server"></a>Run the server</h2><p>Example:</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">CUDA_VISIBLE_DEVICES=0 vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 0.0.0.0 --port 8000<br></code></pre></td></tr></table></figure>
-
-<p>In another shell, test it:</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">curl http://localhost:8000/v1/models<br></code></pre></td></tr></table></figure>
-
-<h2 id="Development-workflow"><a href="#Development-workflow" class="headerlink" title="Development workflow"></a>Development workflow</h2><p>If you modify Python files under the repo, for example:</p>
-<ul>
-<li><code>vllm/entrypoints/...</code></li>
-<li><code>vllm/engine/...</code></li>
-<li><code>vllm/core/...</code></li>
-<li>other Python modules</li>
-</ul>
-<p>then restart the process and your changes should be picked up.</p>
-<p>You do <strong>not</strong> need to reinstall for normal Python-only changes.</p>
+<h2 id="weights"><a href="#weights" class="headerlink" title="weights/"></a><code>weights/</code></h2><p>A directory tree storing every <code>state_dict</code> entry as an individual file whose relative path mirrors its dot-separated key—for example, <code>lm_head.weight</code> is stored at <code>weights/lm_head/weight.pt</code>, and <code>model.layers.9.self_attn.k_proj.weight</code> at <code>weights/model/layers/9/self_attn/k_proj/weight.pt</code>.</p>
+<p>Each <code>.pt</code> file is a serialized detached CPU PyTorch tensor (<code>tensor.detach().cpu()</code>) containing only data, shape, and <code>dtype</code>, with no device information and no surrounding dictionary or class wrapper. This explicit hierarchy makes it straightforward to inspect parameters on disk, partially load or replace individual weights, and manage weight storage and device placement manually.</p>
 
                 
               </div>
@@ -552,17 +477,19 @@
       
         <a href="/tags/reference/" class="print-no-link">#reference</a>
       
-        <a href="/tags/systems/" class="print-no-link">#systems</a>
+        <a href="/tags/coding-guidelines/" class="print-no-link">#coding-guidelines</a>
       
         <a href="/tags/python/" class="print-no-link">#python</a>
+      
+        <a href="/tags/data-structures/" class="print-no-link">#data-structures</a>
       
         <a href="/tags/machine-learning/" class="print-no-link">#machine-learning</a>
       
         <a href="/tags/llm/" class="print-no-link">#llm</a>
       
-        <a href="/tags/vllm/" class="print-no-link">#vllm</a>
+        <a href="/tags/pytorch/" class="print-no-link">#pytorch</a>
       
-        <a href="/tags/linux/" class="print-no-link">#linux</a>
+        <a href="/tags/huggingface/" class="print-no-link">#huggingface</a>
       
     </div>
   
@@ -574,8 +501,8 @@
 
   <div class="license-box my-3">
     <div class="license-title">
-      <div>Local CUDA vLLM Setup for Python-Only Development Using a Precompiled Wheel</div>
-      <div>https://jifengwu2k.github.io/2026/05/19/Local-CUDA-vLLM-Setup-for-Python-Only-Development/</div>
+      <div>Self-Contained Directory Structure for LLMs</div>
+      <div>https://jifengwu2k.github.io/2026/12/08/Self-Contained-Directory-Structure-for-LLMs/</div>
     </div>
     <div class="license-meta">
       
@@ -587,7 +514,7 @@
       
         <div class="license-meta-item license-meta-date">
           <div>Posted on</div>
-          <div>May 19, 2026</div>
+          <div>December 8, 2026</div>
         </div>
       
       
@@ -619,18 +546,12 @@
                   <article class="post-prev col-6">
                     
                     
-                      <a href="/2026/05/23/Rust-Crates-and-Python-Packages/" title="Rust Crates and Python Packages">
-                        <i class="iconfont icon-arrowleft"></i>
-                        <span class="hidden-mobile">Rust Crates and Python Packages</span>
-                        <span class="visible-mobile">Previous</span>
-                      </a>
-                    
                   </article>
                   <article class="post-next col-6">
                     
                     
-                      <a href="/2026/05/13/Type-Theory-Concepts/" title="Type Theory Concepts: A to Z">
-                        <span class="hidden-mobile">Type Theory Concepts: A to Z</span>
+                      <a href="/2026/12/01/2026-12-Financial-Statement/" title="2026-12 Financial Statement">
+                        <span class="hidden-mobile">2026-12 Financial Statement</span>
                         <span class="visible-mobile">Next</span>
                         <i class="iconfont icon-arrowright"></i>
                       </a>

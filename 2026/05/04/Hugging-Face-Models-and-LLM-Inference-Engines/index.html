@@ -19,15 +19,15 @@
   <meta name="author" content="Jifeng Wu">
   <meta name="keywords" content="">
   
-    <meta name="description" content="How Hugging Face model repositories work, how to load and serve them with Transformers, and how llama.cpp, Ollama, and vLLM execute them across local and high-throughput environments.">
+    <meta name="description" content="How Hugging Face model repositories work, how to load and serve them with Transformers, and how llama.cpp, vLLM execute them across local and high-throughput environments.">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Hugging Face Models and LLM Inference Engines: llama.cpp, Ollama, and vLLM">
+<meta property="og:title" content="Hugging Face Models and LLM Inference Engines">
 <meta property="og:url" content="https://jifengwu2k.github.io/2026/05/04/Hugging-Face-Models-and-LLM-Inference-Engines/index.html">
 <meta property="og:site_name" content="Jifeng Wu&#39;s Personal Website">
-<meta property="og:description" content="How Hugging Face model repositories work, how to load and serve them with Transformers, and how llama.cpp, Ollama, and vLLM execute them across local and high-throughput environments.">
+<meta property="og:description" content="How Hugging Face model repositories work, how to load and serve them with Transformers, and how llama.cpp, vLLM execute them across local and high-throughput environments.">
 <meta property="og:locale" content="en_US">
 <meta property="article:published_time" content="2026-05-04T04:00:00.000Z">
-<meta property="article:modified_time" content="2026-12-01T05:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-08T05:00:00.000Z">
 <meta property="article:author" content="Jifeng Wu">
 <meta property="article:tag" content="gguf">
 <meta property="article:tag" content="huggingface">
@@ -35,7 +35,6 @@
 <meta property="article:tag" content="llama.cpp">
 <meta property="article:tag" content="llm">
 <meta property="article:tag" content="machine-learning">
-<meta property="article:tag" content="ollama">
 <meta property="article:tag" content="pytorch">
 <meta property="article:tag" content="quantization">
 <meta property="article:tag" content="reference">
@@ -45,7 +44,7 @@
   
   
   
-  <title>Hugging Face Models and LLM Inference Engines: llama.cpp, Ollama, and vLLM - Jifeng Wu&#39;s Personal Website</title>
+  <title>Hugging Face Models and LLM Inference Engines - Jifeng Wu&#39;s Personal Website</title>
 
   <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
 
@@ -340,7 +339,7 @@
       <div class="banner-text text-center fade-in-up">
         <div class="h2">
           
-            <span id="subtitle">Hugging Face Models and LLM Inference Engines: llama.cpp, Ollama, and vLLM</span>
+            <span id="subtitle">Hugging Face Models and LLM Inference Engines</span>
           
         </div>
 
@@ -368,7 +367,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          7.5k words
+          4.3k words
         
       </span>
     
@@ -379,7 +378,7 @@
         
         
         
-          63 mins
+          36 mins
         
       </span>
     
@@ -418,65 +417,22 @@
       <div class="container nopadding-x-md" id="board-ctn">
         <div id="board">
           <article class="post-content mx-auto">
-            <h1 id="seo-header">Hugging Face Models and LLM Inference Engines: llama.cpp, Ollama, and vLLM</h1>
+            <h1 id="seo-header">Hugging Face Models and LLM Inference Engines</h1>
             
             
               <div class="markdown-body">
                 
-                <p>A Hugging Face repository is a <strong>versioned bundle of model artifacts</strong>—not a self-contained executable. Weights only become runnable when paired with software that knows the model’s architecture, tokenizer rules, and tensor layout.</p>
-<pre><code class=" mermaid">flowchart LR
-    HF[&quot;Hugging Face Hub&lt;br/&gt;(config.json, *.safetensors, tokenizer)&quot;] --&gt; TF[&quot;Transformers / transformers serve&lt;br/&gt;(Reference PyTorch eager runtime)&quot;]
-    HF --&gt;|&quot;convert_hf_to_gguf.py&quot;| GGUF[&quot;GGUF (+ Quantization)&quot;]
-    GGUF --&gt; LCP[&quot;llama.cpp&lt;br/&gt;(Portable C/C++ + mmap)&quot;]
-    GGUF --&gt; OLL[&quot;Ollama&lt;br/&gt;(Managed local CLI &amp; API)&quot;]
-    HF --&gt;|&quot;Native / backend loader&quot;| VLLM[&quot;vLLM&lt;br/&gt;(Continuous batching + PagedAttention)&quot;]
-</code></pre>
-
+                <p>A Hugging Face repository is a <strong>versioned bundle of model artifacts</strong>. Weights only become runnable when paired with software that knows the model’s architecture, tokenizer rules, and tensor layout.</p>
 <h2 id="1-Hugging-Face-Repositories-and-Transformers"><a href="#1-Hugging-Face-Repositories-and-Transformers" class="headerlink" title="1. Hugging Face Repositories and Transformers"></a>1. Hugging Face Repositories and Transformers</h2><p>A typical text-generation repository contains <code>config.json</code> (<code>model_type</code>, <code>architectures</code>, layer dimensions), <code>generation_config.json</code>, tokenizer files (<code>tokenizer.json</code>, <code>tokenizer_config.json</code>), sharded <code>.safetensors</code> weights (plus <code>model.safetensors.index.json</code>), and optionally custom Python files mapped via <code>auto_map</code> (which require <code>trust_remote_code=True</code> after code review and revision pinning).</p>
-<h3 id="Download-load-and-serve"><a href="#Download-load-and-serve" class="headerlink" title="Download, load, and serve"></a>Download, load, and serve</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">pip install -U <span class="hljs-string">&quot;transformers[torch,serving]&quot;</span> huggingface_hub<br>hf auth login                                             <span class="hljs-comment"># Needed for gated/private repos</span><br>hf download Qwen/Qwen2.5-0.5B --local-dir ./Qwen2.5-0.5B  <span class="hljs-comment"># Or use huggingface_hub.snapshot_download</span><br></code></pre></td></tr></table></figure>
+<h3 id="Download-load-and-serve"><a href="#Download-load-and-serve" class="headerlink" title="Download, load, and serve"></a>Download, load, and serve</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">pip install -U <span class="hljs-string">&quot;transformers[torch,serving]&quot;</span> huggingface_hub<br>hf auth login  <span class="hljs-comment"># Needed for gated/private repos</span><br>hf download Qwen/Qwen2.5-0.5B --local-dir ./Qwen/Qwen2.5-0.5B<br></code></pre></td></tr></table></figure>
 
 <p>Load locally with AutoClasses (see <a href="/2026/05/31/How-the-KV-Cache-Works-in-HuggingFace-Transformers/">How the KV Cache Works in HuggingFace Transformers</a> for generation-time KV caching):</p>
-<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs python"><span class="hljs-keyword">from</span> transformers <span class="hljs-keyword">import</span> AutoModelForCausalLM, AutoTokenizer<br><br>model_path = <span class="hljs-string">&quot;./Qwen2.5-0.5B&quot;</span><br>tokenizer = AutoTokenizer.from_pretrained(model_path)<br>model = AutoModelForCausalLM.from_pretrained(model_path, device_map=<span class="hljs-string">&quot;auto&quot;</span>, dtype=<span class="hljs-string">&quot;auto&quot;</span>)<br><br>inputs = tokenizer(<span class="hljs-string">&quot;The secret to baking a good cake is&quot;</span>, return_tensors=<span class="hljs-string">&quot;pt&quot;</span>).to(model.device)<br>outputs = model.generate(**inputs, max_new_tokens=<span class="hljs-number">20</span>)<br><span class="hljs-built_in">print</span>(tokenizer.decode(outputs[<span class="hljs-number">0</span>], skip_special_tokens=<span class="hljs-literal">True</span>))<br></code></pre></td></tr></table></figure>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs python"><span class="hljs-keyword">from</span> transformers <span class="hljs-keyword">import</span> AutoModelForCausalLM, AutoTokenizer<br><br>model_path = <span class="hljs-string">&quot;./Qwen/Qwen2.5-0.5B&quot;</span><br>tokenizer = AutoTokenizer.from_pretrained(model_path)<br>model = AutoModelForCausalLM.from_pretrained(model_path, device_map=<span class="hljs-string">&quot;auto&quot;</span>, dtype=<span class="hljs-string">&quot;auto&quot;</span>)<br><br>inputs = tokenizer(<span class="hljs-string">&quot;The secret to baking a good cake is&quot;</span>, return_tensors=<span class="hljs-string">&quot;pt&quot;</span>).to(model.device)<br>outputs = model.generate(**inputs, max_new_tokens=<span class="hljs-number">20</span>)<br><span class="hljs-built_in">print</span>(tokenizer.decode(outputs[<span class="hljs-number">0</span>], skip_special_tokens=<span class="hljs-literal">True</span>))<br></code></pre></td></tr></table></figure>
 
-<p>Or expose an OpenAI-compatible endpoint (<code>http://localhost:8000/v1</code>) directly via <code>transformers serve Qwen/Qwen2.5-0.5B-Instruct --reasoning auto</code>.</p>
-<h3 id="Why-arbitrary-model-export-is-hard"><a href="#Why-arbitrary-model-export-is-hard" class="headerlink" title="Why arbitrary model export is hard"></a>Why arbitrary model export is hard</h3><p>There is no universal converter from an arbitrary Transformers repository to ONNX, XLA, GGUF, or a custom serving engine. Export tools (<code>torch.export</code>, <code>torch.onnx.export</code>, <code>torch.fx</code>) struggle with data-dependent control flow, changing tensor shapes, MoE routing, custom kernels, and bespoke KV caches. Correct engine support usually requires reimplementing the architecture, mapping weight names&#x2F;layouts, and validating logits against a reference.</p>
-<table>
-<thead>
-<tr>
-<th>Runtime</th>
-<th>Primary Goal</th>
-<th>Model Format</th>
-<th>Best Fit</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><strong><code>transformers serve</code></strong></td>
-<td>Maximum ecosystem compatibility</td>
-<td>HF config + <code>.safetensors</code></td>
-<td>Newly released or custom architectures</td>
-</tr>
-<tr>
-<td><strong><code>llama.cpp</code></strong></td>
-<td>Portability and low-memory execution</td>
-<td>GGUF (often quantized)</td>
-<td>CPUs, Apple Silicon, consumer GPUs</td>
-</tr>
-<tr>
-<td><strong><code>Ollama</code></strong></td>
-<td>Turnkey local model management</td>
-<td>Managed GGUF packages &#x2F; <code>Modelfile</code></td>
-<td>Rapid local setup and dev workflows</td>
-</tr>
-<tr>
-<td><strong><code>vLLM</code></strong></td>
-<td>High-throughput concurrent serving</td>
-<td>HF artifacts in supported backends</td>
-<td>Production multi-user APIs on GPUs&#x2F;accelerators</td>
-</tr>
-</tbody></table>
+<p>When repurposing, fine-tuning, or optimizing a downloaded checkpoint directly—without <code>transformers</code>&#x2F;<code>tokenizers</code> dispatch layers or monolithic <code>.safetensors</code> shards—unpack it into the layout specified in <a href="/2026/12/08/Self-Contained-Directory-Structure-for-LLMs/">Self-Contained Directory Structure for LLMs</a> (<code>tokenizer.py</code>, <code>model.py</code>, and a <code>state_dict</code>-mirrored <code>weights/</code> tree).</p>
 <h2 id="2-llama-cpp-Portable-Local-Inference-and-GGUF"><a href="#2-llama-cpp-Portable-Local-Inference-and-GGUF" class="headerlink" title="2. llama.cpp: Portable Local Inference and GGUF"></a>2. <code>llama.cpp</code>: Portable Local Inference and GGUF</h2><p><a target="_blank" rel="noopener" href="https://github.com/ggml-org/llama.cpp"><code>llama.cpp</code></a> is a C&#x2F;C++ runtime targeting CPUs, Apple Silicon, and GPUs with minimal dependencies. It reads <strong>GGUF</strong>, a single-file format packing metadata, tokenizer data, and tensors that can be <strong>memory-mapped (<code>mmap</code>)</strong> for fast startup (though active weights still need sufficient RAM&#x2F;VRAM to avoid thrashing).</p>
 <h3 id="End-to-end-workflow-Download-→-Convert-→-Quantize-→-Serve"><a href="#End-to-end-workflow-Download-→-Convert-→-Quantize-→-Serve" class="headerlink" title="End-to-end workflow: Download → Convert → Quantize → Serve"></a>End-to-end workflow: Download → Convert → Quantize → Serve</h3><p><code>convert_hf_to_gguf.py</code> supports 90+ architectures (check with <code>python convert_hf_to_gguf.py --print-supported-models</code>):</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 1. Install conversion dependencies &amp; download snapshot</span><br>pip install huggingface_hub transformers torch gguf sentencepiece tiktoken<br>hf download Qwen/Qwen2.5-0.5B-Instruct --local-dir ~/Qwen/Qwen2.5-0.5B-Instruct<br><br><span class="hljs-comment"># 2. Convert to lossless bf16 GGUF (ideal baseline for quantization)</span><br>python llama.cpp/convert_hf_to_gguf.py ~/Qwen/Qwen2.5-0.5B-Instruct \<br>    --outtype bf16 --outfile ~/Qwen/Qwen2.5-0.5B-Instruct-BF16.gguf<br><br><span class="hljs-comment"># 3. Quantize and serve (OpenAI API + Web UI on http://127.0.0.1:8080)</span><br>llama-quantize ~/Qwen/Qwen2.5-0.5B-Instruct-BF16.gguf ~/Qwen/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf Q4_K_M<br>llama-server -m ~/Qwen/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf<br></code></pre></td></tr></table></figure>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 1. Install conversion dependencies &amp; download snapshot</span><br>pip install huggingface_hub transformers torch gguf sentencepiece tiktoken<br>hf download Qwen/Qwen2.5-0.5B-Instruct --local-dir ~/Qwen/Qwen2.5-0.5B-Instruct<br><br><span class="hljs-comment"># 2. Convert to lossless bf16 GGUF (ideal baseline for quantization)</span><br>python llama.cpp/convert_hf_to_gguf.py ~/Qwen/Qwen2.5-0.5B-Instruct --outtype bf16 --outfile ~/Qwen/Qwen2.5-0.5B-Instruct-BF16.gguf<br><br><span class="hljs-comment"># 3. Quantize and serve (OpenAI API + Web UI on http://127.0.0.1:8080)</span><br>llama-quantize ~/Qwen/Qwen2.5-0.5B-Instruct-BF16.gguf ~/Qwen/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf Q4_K_M<br>llama-server -m ~/Qwen/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf<br></code></pre></td></tr></table></figure>
 
 <table>
 <thead>
@@ -510,34 +466,14 @@
 <p>Test the server at <code>http://127.0.0.1:8080/v1/chat/completions</code>:</p>
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">curl http://127.0.0.1:8080/v1/chat/completions \<br>    -H <span class="hljs-string">&quot;Content-Type: application/json&quot;</span> \<br>    -d <span class="hljs-string">&#x27;&#123;&quot;messages&quot;: [&#123;&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Hello, who are you?&quot;&#125;], &quot;temperature&quot;: 0.7, &quot;max_tokens&quot;: 256&#125;&#x27;</span><br></code></pre></td></tr></table></figure>
 
-<h2 id="3-Ollama-Managed-Local-Models"><a href="#3-Ollama-Managed-Local-Models" class="headerlink" title="3. Ollama: Managed Local Models"></a>3. Ollama: Managed Local Models</h2><p><a target="_blank" rel="noopener" href="https://ollama.com/">Ollama</a> wraps a <code>llama.cpp</code>-style execution engine with a local model registry, <code>Modelfile</code> customization, and an OpenAI-compatible HTTP server (<code>http://localhost:11434/v1</code>). It trades low-level runtime knobs for one-command ergonomics and also accepts custom GGUF files.</p>
-<h3 id="Install-run-and-call-via-API"><a href="#Install-run-and-call-via-API" class="headerlink" title="Install, run, and call via API"></a>Install, run, and call via API</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># Install on Linux</span><br>wget https://ollama.com/download/ollama-linux-amd64.tgz<br><span class="hljs-built_in">sudo</span> tar -C /usr -xzvf ollama-linux-amd64.tgz<br><br><span class="hljs-comment"># Start server, pull a model, and chat interactively</span><br>ollama serve              <span class="hljs-comment"># Keep running in a terminal (verify with: ollama -v)</span><br>ollama pull gemma3:4b<br>ollama run gemma3:4b<br></code></pre></td></tr></table></figure>
-
-<p>Call programmatically using an OpenAI-compatible client:</p>
-<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs python"><span class="hljs-keyword">from</span> chat_completions_conversation <span class="hljs-keyword">import</span> ChatCompletionsConversation<br><br>conversation = ChatCompletionsConversation(<br>    api_key=<span class="hljs-string">&quot;&quot;</span>,<br>    base_url=<span class="hljs-string">&quot;http://localhost:11434/v1&quot;</span>,<br>    model=<span class="hljs-string">&quot;gemma3:4b&quot;</span>,<br>)<br>conversation.send_and_receive_response(<span class="hljs-string">&quot;Hello, how are you?&quot;</span>)<br></code></pre></td></tr></table></figure>
-
-<h2 id="4-vLLM-High-Throughput-Inference-Operating-System"><a href="#4-vLLM-High-Throughput-Inference-Operating-System" class="headerlink" title="4. vLLM: High-Throughput Inference Operating System"></a>4. vLLM: High-Throughput Inference Operating System</h2><p>At first glance, <a target="_blank" rel="noopener" href="https://docs.vllm.ai/">vLLM</a> looks like an OpenAI-compatible HTTP server, but its real role is a specialized <strong>LLM inference operating system</strong>. Wrapping Hugging Face <code>model.generate()</code> in an API fails under concurrency because of poor batching, KV-cache fragmentation, Python per-token overhead, and inability to mix long and short requests. Because each active request has its own prompt length, decode progress, KV state, and stopping rule, vLLM schedules concurrent stateful token streams at the token level.</p>
-<pre><code class=" mermaid">flowchart LR
-    Req[&quot;Concurrent Requests&quot;] --&gt; Sched[&quot;Token-Level Continuous Scheduler&quot;]
-    Sched --&gt; PA[&quot;PagedAttention&lt;br/&gt;(Logical Tokens → Fixed Physical KV Blocks)&quot;]
-    PA --&gt; Comp[&quot;torch.compile / fx.GraphModule&quot;]
-    Comp --&gt; Plat[&quot;Platform.get_compile_backend()&quot;]
-    Plat --&gt; HW[&quot;GPU / Custom Accelerator&quot;]
-</code></pre>
-
-<h3 id="PagedAttention-continuous-batching-and-memory-sharing"><a href="#PagedAttention-continuous-batching-and-memory-sharing" class="headerlink" title="PagedAttention, continuous batching, and memory sharing"></a>PagedAttention, continuous batching, and memory sharing</h3><p>Traditional engines reserve one contiguous KV-cache buffer per request up to its maximum sequence length, causing severe <strong>internal fragmentation</strong> (unused reserved slots) and <strong>external fragmentation</strong> (unusable gaps between allocations). <strong>PagedAttention</strong> applies OS virtual-memory paging to the KV cache:</p>
+<h2 id="3-vLLM-High-Throughput-Inference"><a href="#3-vLLM-High-Throughput-Inference" class="headerlink" title="3. vLLM: High-Throughput Inference"></a>3. vLLM: High-Throughput Inference</h2><p><a target="_blank" rel="noopener" href="https://docs.vllm.ai/">vLLM</a> exposes an OpenAI-compatible API, but its real role is a specialized <strong>LLM inference engine</strong>: because concurrent requests each have their own prompt length, KV state, and stopping rule, it schedules token streams at the token level rather than wrapping <code>model.generate()</code> in a server.</p>
+<h3 id="PagedAttention-continuous-batching-and-memory-sharing"><a href="#PagedAttention-continuous-batching-and-memory-sharing" class="headerlink" title="PagedAttention, continuous batching, and memory sharing"></a>PagedAttention, continuous batching, and memory sharing</h3><p><strong>PagedAttention</strong> applies OS virtual-memory paging to the KV cache, replacing the traditional contiguous per-request buffer:</p>
 <ul>
-<li>The KV cache is partitioned into fixed-size <strong>blocks</strong> (analogous to physical page frames; tokens act like bytes and requests like processes).</li>
-<li>A per-sequence <strong>page table</strong> maps logical token positions to non-contiguous physical blocks allocated on demand, eliminating external fragmentation and confining internal fragmentation to the final block.</li>
-<li><strong>Continuous (rolling) batching</strong> dynamically slots new requests into the batch as soon as blocks and compute free up, instead of waiting for the longest sequence in a static batch.</li>
-<li><strong>Memory sharing</strong> lets requests with identical prompt prefixes point their page tables to the same physical KV blocks, cutting memory use and time-to-first-token.</li>
+<li>The cache is split into fixed-size <strong>blocks</strong> allocated on demand; a per-sequence <strong>page table</strong> maps logical token positions to non-contiguous blocks, eliminating fragmentation.</li>
+<li><strong>Continuous batching</strong> slots new requests into the batch as soon as blocks and compute free up, instead of waiting for the longest sequence in a static batch.</li>
+<li><strong>Memory sharing</strong> points requests with identical prompt prefixes at the same physical KV blocks, cutting memory use and time-to-first-token.</li>
 </ul>
-<h3 id="Custom-accelerator-compilation"><a href="#Custom-accelerator-compilation" class="headerlink" title="Custom accelerator compilation"></a>Custom accelerator compilation</h3><p>vLLM uses PyTorch Dynamo (<code>torch.compile</code>) to trace a model’s forward pass into an <code>fx.GraphModule</code> (graph IR, weights&#x2F;state, and generated <code>forward()</code>). To target a new accelerator backend:</p>
-<ol>
-<li>Subclass <code>vllm.platforms.interface.Platform</code> for your hardware.</li>
-<li>Override <code>get_compile_backend</code> to return your custom compiler backend.</li>
-<li>Implement <code>compile(fx_graph, example_inputs, compiler_config)</code> to lower the <code>fx.GraphModule</code> for the target device and return <code>(compiled_callable, cache_handle)</code>.</li>
-</ol>
+<h3 id="Custom-accelerator-compilation"><a href="#Custom-accelerator-compilation" class="headerlink" title="Custom accelerator compilation"></a>Custom accelerator compilation</h3><p>vLLM traces the forward pass with <code>torch.compile</code> into an <code>fx.GraphModule</code>. To target a new backend, subclass <code>vllm.platforms.interface.Platform</code>, override <code>get_compile_backend</code>, and implement <code>compile(fx_graph, example_inputs, compiler_config)</code> to lower the graph for the target device.</p>
 
                 
               </div>
@@ -591,8 +527,6 @@
       
         <a href="/tags/quantization/" class="print-no-link">#quantization</a>
       
-        <a href="/tags/ollama/" class="print-no-link">#ollama</a>
-      
         <a href="/tags/vllm/" class="print-no-link">#vllm</a>
       
     </div>
@@ -605,7 +539,7 @@
 
   <div class="license-box my-3">
     <div class="license-title">
-      <div>Hugging Face Models and LLM Inference Engines: llama.cpp, Ollama, and vLLM</div>
+      <div>Hugging Face Models and LLM Inference Engines</div>
       <div>https://jifengwu2k.github.io/2026/05/04/Hugging-Face-Models-and-LLM-Inference-Engines/</div>
     </div>
     <div class="license-meta">

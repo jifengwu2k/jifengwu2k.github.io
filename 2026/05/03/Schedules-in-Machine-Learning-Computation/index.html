@@ -27,7 +27,7 @@
 <meta property="og:description" content="A schedule is the plan for how a computation is executed efficiently on hardware. This post maps out the schedule-specification spectrum across ML frameworks, explains who needs to care about scheduli">
 <meta property="og:locale" content="en_US">
 <meta property="article:published_time" content="2026-05-03T04:00:00.000Z">
-<meta property="article:modified_time" content="2026-08-28T20:18:28.315Z">
+<meta property="article:modified_time" content="2026-12-07T05:00:00.000Z">
 <meta property="article:author" content="Jifeng Wu">
 <meta property="article:tag" content="computer-architecture">
 <meta property="article:tag" content="machine-learning">
@@ -360,7 +360,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          5.4k words
+          3.6k words
         
       </span>
     
@@ -371,7 +371,7 @@
         
         
         
-          46 mins
+          31 mins
         
       </span>
     
@@ -415,162 +415,28 @@
             
               <div class="markdown-body">
                 
-                <h2 id="What-is-a-schedule"><a href="#What-is-a-schedule" class="headerlink" title="What is a schedule"></a>What is a schedule</h2><p>A <strong>schedule</strong> is the plan for <strong>how</strong> a computation is executed efficiently on hardware, as opposed to <strong>what</strong> the computation means mathematically.</p>
+                <h2 id="What-is-a-schedule"><a href="#What-is-a-schedule" class="headerlink" title="What is a schedule"></a>What is a schedule</h2><p>A <strong>schedule</strong> is the plan for <strong>how</strong> a computation is executed efficiently on hardware, as opposed to <strong>what</strong> it means mathematically: loop order, tiling, fusion, vectorization, parallelization, memory placement, and GPU thread&#x2F;block mapping. The same mathematics can be implemented in many ways with very different performance, and the schedule picks which one runs.</p>
+<h2 id="Who-specifies-the-schedule"><a href="#Who-specifies-the-schedule" class="headerlink" title="Who specifies the schedule"></a>Who specifies the schedule</h2><p>The answer varies across the ML stack. Below is a practical spectrum, from the least to the most schedule burden on the programmer.</p>
+<h3 id="High-level-tensor-frameworks"><a href="#High-level-tensor-frameworks" class="headerlink" title="High-level tensor frameworks"></a>High-level tensor frameworks</h3><p>The programmer writes tensor ops, module definitions, and training&#x2F;inference logic, while scheduling is left to the framework, backend compilers, and optimized libraries like cuBLAS and cuDNN. <strong>Burden: very low.</strong></p>
+<h3 id="ML-compilers-JAX-XLA-TensorFlow-XLA-PyTorch-compile-paths"><a href="#ML-compilers-JAX-XLA-TensorFlow-XLA-PyTorch-compile-paths" class="headerlink" title="ML compilers (JAX+XLA, TensorFlow+XLA, PyTorch compile paths)"></a>ML compilers (JAX+XLA, TensorFlow+XLA, PyTorch compile paths)</h3><p>The programmer still does not write the schedule, but must write code that compiles well: fusion-friendly expressions, shapes and layouts that avoid recompilation, and no graph breaks. <strong>Burden: low to moderate, mostly indirect.</strong></p>
+<h3 id="Halide-TVM-style-systems"><a href="#Halide-TVM-style-systems" class="headerlink" title="Halide &#x2F; TVM style systems"></a>Halide &#x2F; TVM style systems</h3><p>Scheduling becomes an explicit API: the programmer specifies or tunes tiling, loop order, placement of intermediates, vectorization, parallelization, and GPU mapping. <strong>Burden: moderate to high, depending on use.</strong></p>
+<h3 id="Triton"><a href="#Triton" class="headerlink" title="Triton"></a>Triton</h3><p>Triton does not use the word “schedule,” but kernel authors make those decisions directly: tile and block sizes, memory access patterns, reduction structure, work mapping, and the autotuning search space. <strong>Burden: high — but only for custom-kernel authors.</strong></p>
+<h3 id="CUDA-C"><a href="#CUDA-C" class="headerlink" title="CUDA C++"></a>CUDA C++</h3><p>CUDA gives the most explicit control: blocks and threads, shared memory, synchronization, access strategy, and occupancy&#x2F;register-pressure tradeoffs. <strong>Burden: very high.</strong></p>
+<h2 id="How-much-schedule-knowledge-do-you-need"><a href="#How-much-schedule-knowledge-do-you-need" class="headerlink" title="How much schedule knowledge do you need"></a>How much schedule knowledge do you need</h2><p>It depends on what kind of ML programmer you are.</p>
 <ul>
-<li>loop order</li>
-<li>tiling &#x2F; blocking</li>
-<li>fusion</li>
-<li>vectorization</li>
-<li>parallelization</li>
-<li>memory placement</li>
-<li>GPU thread&#x2F;block mapping</li>
+<li><strong>Ordinary ML users and researchers: low.</strong> Learn the framework, express computations in compiler-friendly ways, rely on optimized kernels, and profile bottlenecks. Like most CPU programmers, you care about compiler flags and style, not assembly.</li>
+<li><strong>Performance-conscious engineers: moderate, mainly conceptual.</strong> Knowing that fusion reduces memory traffic, layouts affect performance, materializing intermediates is expensive, and memory bandwidth often dominates pays off even if you never write a schedule — the ML analog of cache locality and vectorization.</li>
+<li><strong>Compiler, kernel, and Triton authors: essential.</strong> Loop transformations, tiling, the memory hierarchy, register pressure, occupancy, autotuning, and code generation tradeoffs are the working tools of the trade.</li>
 </ul>
-<p>This matters because the same mathematical computation can have many implementations with very different performance.</p>
-<h2 id="Different-ML-frameworks-and-how-much-they-require-schedule-specification"><a href="#Different-ML-frameworks-and-how-much-they-require-schedule-specification" class="headerlink" title="Different ML frameworks and how much they require schedule specification"></a>Different ML frameworks and how much they require schedule specification</h2><p>Below is a practical spectrum.</p>
-<h3 id="High-level-tensor-frameworks"><a href="#High-level-tensor-frameworks" class="headerlink" title="High-level tensor frameworks"></a>High-level tensor frameworks</h3><p>The programmer usually specifies <strong>no schedule directly</strong>.</p>
-<p>The user mostly writes:</p>
-<ul>
-<li>tensor ops</li>
-<li>module definitions</li>
-<li>training&#x2F;inference logic</li>
-</ul>
-<p>Scheduling decisions are left to:</p>
-<ul>
-<li>the framework</li>
-<li>backend compilers</li>
-<li>optimized libraries like cuBLAS and cuDNN</li>
-</ul>
-<p><strong>Schedule burden on the programmer:</strong> very low.</p>
-<h3 id="ML-compilers-JAX-XLA-TensorFlow-XLA-PyTorch-compile-paths"><a href="#ML-compilers-JAX-XLA-TensorFlow-XLA-PyTorch-compile-paths" class="headerlink" title="ML compilers (JAX+XLA, TensorFlow+XLA, PyTorch compile paths)"></a>ML compilers (JAX+XLA, TensorFlow+XLA, PyTorch compile paths)</h3><p>The programmer still usually does <strong>not explicitly write the schedule</strong>, but they do need to write code that compiles well. That means understanding things like:</p>
-<ul>
-<li>fusion-friendly expression style</li>
-<li>avoiding patterns that trigger recompilation</li>
-<li>avoiding graph breaks</li>
-<li>being aware of shape and layout effects</li>
-</ul>
-<p>The schedule is still mostly chosen by the compiler.</p>
-<p><strong>Schedule burden on the programmer:</strong> low to moderate, mostly indirect.</p>
-<h3 id="Halide-TVM-style-systems"><a href="#Halide-TVM-style-systems" class="headerlink" title="Halide &#x2F; TVM style systems"></a>Halide &#x2F; TVM style systems</h3><p>These may let the programmer explicitly control the schedule.</p>
-<p>The programmer can specify or tune:</p>
-<ul>
-<li>tiling</li>
-<li>loop order</li>
-<li>placement of intermediate computations</li>
-<li>vectorization &#x2F; parallelization</li>
-<li>GPU mapping</li>
-</ul>
-<p>This is a much more direct engagement with scheduling.</p>
-<p><strong>Schedule burden on the programmer:</strong> moderate to high, depending on use.</p>
-<h3 id="Triton"><a href="#Triton" class="headerlink" title="Triton"></a>Triton</h3><p>Triton does not always call it “schedule,” but the programmer is effectively writing many schedule decisions directly into the kernel.</p>
-<p>The programmer often controls:</p>
-<ul>
-<li>tile&#x2F;block sizes</li>
-<li>memory access pattern</li>
-<li>reduction structure</li>
-<li>mapping of work to program instances</li>
-<li>autotuning search space</li>
-</ul>
-<p><strong>Schedule burden on the programmer:</strong> high for kernel authors, but only if writing custom kernels.</p>
-<h3 id="CUDA-C"><a href="#CUDA-C" class="headerlink" title="CUDA C++"></a>CUDA C++</h3><p>CUDA gives the programmer the most explicit control.</p>
-<p>The programmer directly manages:</p>
-<ul>
-<li>blocks and threads</li>
-<li>shared memory usage</li>
-<li>synchronization</li>
-<li>memory access strategy</li>
-<li>occupancy and register pressure tradeoffs</li>
-</ul>
-<p>This is lower-level than Triton.</p>
-<p><strong>Schedule burden on the programmer:</strong> very high.</p>
-<h2 id="How-important-is-learning-about-schedules"><a href="#How-important-is-learning-about-schedules" class="headerlink" title="How important is learning about schedules?"></a>How important is learning about schedules?</h2><p>The answer depends on what kind of ML programmer you are.</p>
-<h3 id="Ordinary-ML-user-researcher"><a href="#Ordinary-ML-user-researcher" class="headerlink" title="Ordinary ML user &#x2F; researcher"></a>Ordinary ML user &#x2F; researcher</h3><p>Usually, deep knowledge of schedules is <strong>not necessary</strong>.</p>
-<p>What matters more is:</p>
-<ul>
-<li>understanding the framework</li>
-<li>knowing how to express computations in compiler-friendly ways</li>
-<li>using optimized libraries and built-in kernels</li>
-<li>profiling bottlenecks</li>
-</ul>
-<p>This is analogous to ordinary CPU programming, where most programmers care more about compiler flags and coding style than about assembly.</p>
-<p><strong>Importance of schedule knowledge:</strong> low.</p>
-<h3 id="Performance-conscious-ML-engineer"><a href="#Performance-conscious-ML-engineer" class="headerlink" title="Performance-conscious ML engineer"></a>Performance-conscious ML engineer</h3><p>Some schedule intuition is very useful, even if they do not write schedules directly.</p>
-<p>Helpful concepts include:</p>
-<ul>
-<li>fusion reduces memory traffic</li>
-<li>layouts and shapes affect performance</li>
-<li>materializing intermediates can be expensive</li>
-<li>memory bandwidth often dominates</li>
-<li>not all mathematically equivalent code compiles equally well</li>
-</ul>
-<p>This is analogous to knowing about cache locality and vectorization in CPU programming.</p>
-<p><strong>Importance of schedule knowledge:</strong> moderate, mainly conceptual.</p>
-<h3 id="Compiler-engineer-kernel-author-Triton-user"><a href="#Compiler-engineer-kernel-author-Triton-user" class="headerlink" title="Compiler engineer &#x2F; kernel author &#x2F; Triton user"></a>Compiler engineer &#x2F; kernel author &#x2F; Triton user</h3><p>Deep schedule knowledge becomes very important.</p>
-<p>They may need to reason directly about:</p>
-<ul>
-<li>loop transformations</li>
-<li>tiling</li>
-<li>memory hierarchy</li>
-<li>register pressure</li>
-<li>occupancy</li>
-<li>autotuning</li>
-<li>code generation tradeoffs</li>
-</ul>
-<p>This is analogous to compiler engineering, SIMD kernel writing, or assembly-level optimization in CPU land.</p>
-<p><strong>Importance of schedule knowledge:</strong> high to essential.</p>
-<h2 id="Why-ML-sometimes-goes-lower-level-than-mainstream-software"><a href="#Why-ML-sometimes-goes-lower-level-than-mainstream-software" class="headerlink" title="Why ML sometimes goes lower-level than mainstream software"></a>Why ML sometimes goes lower-level than mainstream software</h2><p>A natural question is: if most ordinary software developers do not write assembly, why is low-level kernel work more visible in ML?</p>
-<p>The main reason is that ML is a domain where a small number of numeric kernels often dominate total runtime, while the abstractions, hardware mappings, and model patterns are still evolving quickly.</p>
-<h3 id="Why-most-software-engineers-do-not-write-assembly"><a href="#Why-most-software-engineers-do-not-write-assembly" class="headerlink" title="Why most software engineers do not write assembly"></a>Why most software engineers do not write assembly</h3><p>In mainstream software:</p>
-<ul>
-<li>common workloads are relatively stable</li>
-<li>compilers are mature</li>
-<li>standard libraries are strong</li>
-<li>performance bottlenecks are often spread across I&#x2F;O, networking, databases, and application logic</li>
-<li>portability and maintainability usually matter more than squeezing the last bit of performance from one loop</li>
-</ul>
-<p>Even when low-level optimization matters, it is usually hidden inside mature libraries such as:</p>
-<ul>
-<li>BLAS</li>
-<li>compression libraries</li>
-<li>crypto libraries</li>
-<li>media codecs</li>
-<li>database engines</li>
-</ul>
-<p>So ordinary programmers can stay at a high level.</p>
-<h3 id="Why-ML-more-often-exposes-low-level-concerns"><a href="#Why-ML-more-often-exposes-low-level-concerns" class="headerlink" title="Why ML more often exposes low-level concerns"></a>Why ML more often exposes low-level concerns</h3><p>In ML:</p>
-<ul>
-<li>a small number of kernels may dominate runtime</li>
-<li>model architectures evolve quickly</li>
-<li>hardware features evolve quickly</li>
-<li>compiler support is improving but not always sufficient</li>
-<li>optimized libraries do not always cover new model variants</li>
-</ul>
-<p>As a result, ML developers more often fall off the standard-library happy path and need custom kernels.</p>
-<h3 id="Important-clarification"><a href="#Important-clarification" class="headerlink" title="Important clarification"></a>Important clarification</h3><p>This does <strong>not</strong> mean that most ML practitioners write Triton or CUDA.<br>In fact, most do not.</p>
-<p>Most ML users stay at the framework level, just as most software engineers stay far above assembly.</p>
-<p>The lower-level work is done by specialists:</p>
-<ul>
-<li>kernel authors</li>
-<li>compiler engineers</li>
-<li>inference&#x2F;runtime teams</li>
-<li>performance-focused infrastructure teams</li>
-</ul>
-<h3 id="Better-analogy"><a href="#Better-analogy" class="headerlink" title="Better analogy"></a>Better analogy</h3><p>The right analogy is usually:</p>
+<h2 id="Why-ML-sometimes-goes-lower-level-than-mainstream-software"><a href="#Why-ML-sometimes-goes-lower-level-than-mainstream-software" class="headerlink" title="Why ML sometimes goes lower-level than mainstream software"></a>Why ML sometimes goes lower-level than mainstream software</h2><p>Most software developers never write assembly because workloads are relatively stable, compilers are mature, and bottlenecks spread across I&#x2F;O, networking, databases, and application logic — with low-level optimization hidden inside mature libraries like BLAS, compression, crypto, codecs, and database engines. Portability and maintainability usually beat squeezing the last bit out of a single loop.</p>
+<p>ML looks different. A small number of numeric kernels often dominate total runtime, while model architectures, hardware features, and compiler support are still evolving quickly, so optimized libraries do not yet cover every new model variant. That pushes developers off the standard-library happy path and toward custom kernels.</p>
+<p>The important clarification: this does <strong>not</strong> mean most ML practitioners write Triton or CUDA — most do not. The usual analogy holds:</p>
 <ul>
 <li>ordinary software engineer ↔ ordinary ML practitioner</li>
 <li>compiler&#x2F;runtime&#x2F;library engineer ↔ ML compiler&#x2F;kernel systems engineer</li>
 </ul>
-<p>So the ecosystems are not completely different. The difference is that ML currently has more visible pressure on the performance-critical substrate because:</p>
-<ul>
-<li>the hot loops are more dominant</li>
-<li>the workloads are more algebraic and hardware-sensitive</li>
-<li>the abstractions are less fully settled</li>
-</ul>
-<h3 id="Practical-consequence"><a href="#Practical-consequence" class="headerlink" title="Practical consequence"></a>Practical consequence</h3><p>ML today is in a phase where:</p>
-<ul>
-<li>high-level use is the norm for most users</li>
-<li>low-level optimization still delivers unusually large gains in some important cases</li>
-<li>the need for escape hatches like Triton remains higher than the need for assembly in ordinary software</li>
-</ul>
+<p>The ecosystems are not fundamentally different. The difference is that ML currently puts more visible pressure on its performance-critical substrate, because the hot loops are more dominant, the workloads are more algebraic and hardware-sensitive, and the abstractions are less settled.</p>
+<p>The practical consequence: high-level use is the norm, but low-level optimization still delivers unusually large gains in important cases, so escape hatches like Triton matter more in ML than assembly does in ordinary software.</p>
 
                 
               </div>
