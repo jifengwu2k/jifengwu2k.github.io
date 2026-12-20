@@ -142,7 +142,7 @@ In an `http.server`-style web server, there are at least two distinct user-facin
   - Should be factored as a standalone, well-tested PyPI package similar to our other infra tools.
 - If code needs capabilities beyond these, use **PyQt/PySide** and the Qt API as your system abstraction layer.
   - Examples: advanced file I/O, process control, IPC, networking, device enumeration, drag-and-drop, clipboard, graphics, etc.
-  - Use our [`detect-qt-binding`](https://github.com/jifengwu2k/detect-qt-binding) to automatically detect which Qt binding is available in your environment.
+  - Use our [`pyqtcompat`](https://pypi.org/project/pyqtcompat/) to automatically use which Qt binding is available in your environment.
 
 ## File and Folder Structure
 
