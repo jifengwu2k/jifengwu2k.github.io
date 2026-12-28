@@ -1,0 +1,1022 @@
+
+
+<!DOCTYPE html>
+<html lang="en" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Jifeng Wu">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="Two zero-middleware HTTPS deployment workflows for internet-facing services on changing hosts or public IPs—explicit-trust self-signed certificates vs. monthly Public CA certificates.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Minimal HTTPS Deployment for Ephemeral Hosts">
+<meta property="og:url" content="https://jifengwu2k.github.io/2026/12/27/Minimal-HTTPS-Deployment-for-Ephemeral-Hosts/index.html">
+<meta property="og:site_name" content="Jifeng Wu&#39;s Personal Website">
+<meta property="og:description" content="Two zero-middleware HTTPS deployment workflows for internet-facing services on changing hosts or public IPs—explicit-trust self-signed certificates vs. monthly Public CA certificates.">
+<meta property="og:locale" content="en_US">
+<meta property="article:published_time" content="2026-12-27T08:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-27T08:00:00.000Z">
+<meta property="article:author" content="Jifeng Wu">
+<meta property="article:tag" content="linux">
+<meta property="article:tag" content="reference">
+<meta property="article:tag" content="systems">
+<meta property="article:tag" content="web">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+  <title>Minimal HTTPS Deployment for Ephemeral Hosts - Jifeng Wu&#39;s Personal Website</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/font_1736178_lbnruvf0jn.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"jifengwu2k.github.io","root":"/","version":"1.9.9","typing":{"enable":false,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"expand_all":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":null,"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"openkounter":{"server_url":"https://open-kounter.mintimate.cn","path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null},"gtag":null,"woyaola":null,"cnzz":null},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 8.1.2"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Jifeng Wu</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content (desktop) -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>Home</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/blog/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>Blog</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>Categories</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>Tags</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>About</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/links/" target="_self">
+                <i class="iconfont icon-link-fill"></i>
+                <span>Links</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile grid menu overlay -->
+<div id="mobile-grid-menu" class="d-lg-none">
+  <div class="mobile-grid-menu-inner">
+    <div class="container">
+      <div class="row">
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-home-fill"></i>
+                  <span>Home</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/blog/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-archive-fill"></i>
+                  <span>Blog</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/categories/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-category-fill"></i>
+                  <span>Categories</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/tags/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-tags-fill"></i>
+                  <span>Tags</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/about/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-user-fill"></i>
+                  <span>About</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/links/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-link-fill"></i>
+                  <span>Links</span>
+                </div>
+              </a>
+            </div>
+          
+        
+        
+          <div class="col-4 mobile-grid-cell" id="mobile-search-btn">
+            <a href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <div class="mobile-grid-item">
+                <i class="iconfont icon-search"></i>
+                <span>Search</span>
+              </div>
+            </a>
+          </div>
+        
+        
+          <div class="col-4 mobile-grid-cell" id="mobile-color-toggle-btn"
+               data-label-light="Light"
+               data-label-dark="Dark">
+            <a href="javascript:;" aria-label="Color Toggle">
+              <div class="mobile-grid-item">
+                <i class="iconfont icon-dark" id="mobile-color-toggle-icon"></i>
+                <span id="mobile-color-toggle-label">Dark</span>
+              </div>
+            </a>
+          </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle">Minimal HTTPS Deployment for Ephemeral Hosts</span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-author" aria-hidden="true"></i>
+        Jifeng Wu
+      </span>
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-12-27 00:00" pubdate>
+          December 27, 2026
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          10k words
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          85 mins
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">Minimal HTTPS Deployment for Ephemeral Hosts</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <p>When exposing an internet-facing service (whether a REST API, web backend, or internal tool), authentication tokens or API keys alone do not encrypt traffic or prevent abuse—you also need HTTPS (TLS) and basic resource limits. Many deployments reach for reverse proxies, ACME daemons, or container orchestrators by default, even when a single TLS-capable server binary on an ephemeral host or changing IP address is enough.</p>
+<p>This post outlines two minimal, zero-middleware HTTPS workflows—one using self-signed certificates with explicit client trust, and one using monthly Public CA certificates aligned with a monthly server rental and maintenance cycle.</p>
+<h2 id="Theory"><a href="#Theory" class="headerlink" title="Theory"></a>Theory</h2><ul>
+<li><strong>HTTPS &#x3D; HTTP over TLS.</strong> TLS encrypts traffic, prevents tampering, and proves server identity via an <strong>X.509 certificate</strong> (public key + <code>SubjectAltName</code> [SAN] + validity window + issuer signature) paired with a secret <strong>private key</strong>, serialized in <strong>PEM</strong> format (<code>-----BEGIN CERTIFICATE-----</code> &#x2F; <code>-----BEGIN PRIVATE KEY-----</code>).</li>
+<li><strong>Certificate verification:</strong> Clients accept a certificate only if its SAN matches the URL’s hostname or IP address and it chains to a trusted anchor:<ul>
+<li><em>Public CAs</em> (e.g., ZeroSSL, Let’s Encrypt) are pre-trusted by operating systems and <code>curl</code> for public domains and supported public IPs (never private IPs).</li>
+<li><em>Explicit trust</em> (<code>curl --cacert server.crt ...</code>, like <code>ssh -i</code>) trusts one specific certificate for any IP or hostname without a public CA. Never use <code>curl -k</code> (which skips identity verification).</li>
+</ul>
+</li>
+<li><strong>Public-CA IP validation (CA&#x2F;B Forum BR §3.2.2.5):</strong> Email and forward DNS are disallowed for raw IPs. Control must be proven on port <code>80</code> or <code>443</code> via <strong>HTTP&#x2F;HTTPS file upload</strong> (<code>/.well-known/pki-validation/&lt;file&gt;.txt</code>, §3.2.2.5.1) or <strong>ACME <code>http-01</code>&#x2F;<code>tls-alpn-01</code></strong> (RFC 8738 with multi-perspective corroboration), or via a reverse-DNS TXT record (§3.2.2.5.8, usually unavailable on rented hosts).</li>
+<li><strong>Certificate chains:</strong> Public CAs sign leaf certificates (<code>certificate.crt</code>) with an intermediate CA (<code>ca_bundle.crt</code>). Most TLS server libraries expect the concatenated chain (<code>certificate.crt</code> followed by <code>ca_bundle.crt</code>, i.e., <code>fullchain.pem</code>) in the certificate path so clients can verify the full chain.</li>
+<li><strong>Lifetime schedule (CA&#x2F;B Forum Ballot SC-081v3):</strong> Max single-certificate validity and domain&#x2F;IP validation (DCV) data reuse for publicly trusted CAs step down in phases: <strong>200 days</strong> (from March 15, 2026) → <strong>100 days</strong> (March 15, 2027) → <strong>47 days</strong> &#x2F; 46 effective days with <strong>10-day</strong> DCV reuse (March 15, 2029). Annual CA plans issue certificates in segments up to the active cap, and free Let’s Encrypt IP certificates require the <strong>160-hour &#x2F; ~6.6-day</strong> <code>shortlived</code> profile. Self-signed certificates are exempt—you pick any <code>-days</code> (<code>90</code>, <code>365</code>, <code>3650</code>, etc.), though clients still enforce <code>NotAfter</code>.</li>
+<li><strong>Privileged ports:</strong> Ports <code>&lt; 1024</code> (<code>80</code>, <code>443</code>) require <code>root</code> or <code>CAP_NET_BIND_SERVICE</code> on Linux.</li>
+<li><strong>Transport vs. application security:</strong> TLS secures the wire; the application must still enforce authentication, authorization, input validation, request size&#x2F;timeout bounds, and concurrency&#x2F;rate limits (<code>429</code>&#x2F;<code>503</code>).</li>
+</ul>
+<h2 id="Shared-Assumptions"><a href="#Shared-Assumptions" class="headerlink" title="Shared Assumptions"></a>Shared Assumptions</h2><ul>
+<li>The server’s hostname and&#x2F;or IP address can change at any time.</li>
+<li>The operator can manually <code>Ctrl-C</code> and restart the server at any time.</li>
+<li>No separate CA hierarchy, ACMEv2 daemon, or live certificate reload is needed.</li>
+</ul>
+<h2 id="Option-1-Self-Signed-Certificate-with-Explicit-Trust"><a href="#Option-1-Self-Signed-Certificate-with-Explicit-Trust" class="headerlink" title="Option 1: Self-Signed Certificate with Explicit Trust"></a>Option 1: Self-Signed Certificate with Explicit Trust</h2><h3 id="Assumptions"><a href="#Assumptions" class="headerlink" title="Assumptions"></a>Assumptions</h3><ul>
+<li>The operator directly issues PEM certificates and keys, and clients rely on explicit certificate trust (<code>--cacert</code>) rather than ambient OS&#x2F;browser trust.</li>
+<li>When the hostname or IP changes, the operator redistributes the new certificate to clients and abandons the old one.</li>
+</ul>
+<h3 id="Workflow"><a href="#Workflow" class="headerlink" title="Workflow"></a>Workflow</h3><ol>
+<li><strong>Enable TLS and resource limits in the server:</strong><ul>
+<li>Configure the server binary to accept a PEM certificate path and private key path directly (terminating TLS in-process without a reverse proxy).</li>
+<li>Bound maximum request payload sizes, read&#x2F;write timeouts, authentication, input validation, and <code>429</code>&#x2F;<code>503</code> concurrency&#x2F;rate limits in the application.</li>
+</ul>
+</li>
+<li><strong>Issue and inspect a self-signed PEM pair</strong> with the current IP or hostname in <code>SubjectAltName</code>:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs sh"><span class="hljs-comment"># Issue ECDSA P-256 self-signed cert + private key</span><br>openssl req <span class="hljs-attr">-x509</span> <span class="hljs-attr">-newkey</span> ec <span class="hljs-attr">-pkeyopt</span> ec_paramgen_curve:prime256v1 <span class="hljs-attr">-nodes</span> \<br>  <span class="hljs-attr">-keyout</span> server.key <span class="hljs-attr">-out</span> server.crt <span class="hljs-attr">-days</span> 365 <span class="hljs-attr">-subj</span> <span class="hljs-string">&quot;/CN=&lt;host-or-ip&gt;&quot;</span> \<br>  <span class="hljs-attr">-addext</span> <span class="hljs-string">&quot;subjectAltName=IP:&lt;ip&gt;&quot;</span>   <span class="hljs-comment"># or DNS:&lt;hostname&gt;</span><br><br><span class="hljs-comment"># Inspect subject, SANs, and expiry</span><br>openssl x509 <span class="hljs-attr">-in</span> server.crt <span class="hljs-attr">-noout</span> <span class="hljs-attr">-subject</span> <span class="hljs-attr">-ext</span> subjectAltName <span class="hljs-attr">-dates</span><br><br><span class="hljs-comment"># Verify cert and key match (outputs should be identical)</span><br>openssl x509 <span class="hljs-attr">-in</span> server.crt <span class="hljs-attr">-noout</span> <span class="hljs-attr">-pubkey</span> | openssl md5<br>openssl pkey <span class="hljs-attr">-in</span> server.key <span class="hljs-attr">-pubout</span> | openssl md5<br></code></pre></td></tr></table></figure></li>
+<li><strong>Run and verify:</strong><ul>
+<li>Start the server on its chosen TCP port (open that port in the firewall and expose no plain HTTP API port; use an unprivileged port unless running as <code>root</code> or with <code>CAP_NET_BIND_SERVICE</code>).</li>
+<li>Distribute <code>server.crt</code> to clients and test with explicit trust (no <code>-k</code>):<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sh">openssl s_client <span class="hljs-attr">-connect</span> &lt;ip-or-host&gt;:&lt;port&gt; <span class="hljs-attr">-CAfile</span> server.crt <span class="hljs-attr">-brief</span> &lt;/dev/null<br>curl <span class="hljs-attr">--cacert</span> server.crt https://&lt;ip-or-host&gt;:&lt;port&gt;/health<br></code></pre></td></tr></table></figure></li>
+</ul>
+</li>
+<li><strong>Rotate on IP&#x2F;hostname change (or expiry):</strong> Generate a new <code>(server.crt, server.key)</code> for the new IP&#x2F;hostname, replace the files on the server, <code>Ctrl-C</code> and restart the server, redistribute <code>server.crt</code> to clients, and abandon the old certificate.</li>
+</ol>
+<h3 id="Operational-Style"><a href="#Operational-Style" class="headerlink" title="Operational Style"></a>Operational Style</h3><ul>
+<li><strong>Zero-middleware &#x2F; single-binary:</strong> One self-contained server binary on a single chosen port; no reverse proxy, ACME daemon, or orchestrator.</li>
+<li><strong>Explicit-trust (like <code>ssh -i</code>):</strong> No ambient system trust stores; clients pass <code>--cacert server.crt</code> explicitly and the server reads the PEM paths it is given.</li>
+<li><strong>Ephemeral-identity, interactive:</strong> IPs, hostnames, and certificates are disposable (re-issue, redistribute, abandon old ones), while the process is managed interactively (<code>tmux</code> &#x2F; <code>Ctrl-C</code>) with minimal ceremony. Because <code>-days</code> is arbitrary, certificate lifetime can be sized directly to your server rental or auditing cycle (e.g. <code>365</code> days or longer) rather than forcing a monthly renewal cadence.</li>
+</ul>
+<h2 id="Option-2-Monthly-Public-CA-Certificate-for-a-Public-IP"><a href="#Option-2-Monthly-Public-CA-Certificate-for-a-Public-IP" class="headerlink" title="Option 2: Monthly Public CA Certificate for a Public IP"></a>Option 2: Monthly Public CA Certificate for a Public IP</h2><h3 id="Assumptions-1"><a href="#Assumptions-1" class="headerlink" title="Assumptions"></a>Assumptions</h3><ul>
+<li>The host has a <strong>publicly routable IPv4 address</strong> (not private or NAT-only) that may change when a new server is rented.</li>
+<li>Clients rely on ambient OS&#x2F;<code>curl</code>&#x2F;browser trust rather than out-of-band certificate redistribution.</li>
+<li>TCP port <code>80</code> can be opened in the firewall and temporarily bound during validation, alongside the HTTPS service port.</li>
+<li>A paid CA subscription (e.g., ZeroSSL Basic, which limits concurrent active certificates rather than charging per IP change and frees slots as certificates expire) and its <strong>REST API key</strong> are provisioned and held locally by the operator.</li>
+<li>Server rental, CA subscription, manual server stop (<code>Ctrl-C</code>), backup&#x2F;auditing, and certificate issuance&#x2F;renewal are aligned on a <strong>shared monthly cycle</strong>.</li>
+</ul>
+<h3 id="Workflow-1"><a href="#Workflow-1" class="headerlink" title="Workflow"></a>Workflow</h3><ol>
+<li><strong>Enable TLS and resource limits in the server:</strong><ul>
+<li>Configure the server binary with TLS, timeouts, payload limits, authentication, and <code>429</code>&#x2F;<code>503</code> limits as in Option 1, pointing the certificate path at the full certificate chain (<code>fullchain.pem</code>).</li>
+</ul>
+</li>
+<li><strong>Stop and audit on the monthly cycle (or provision the new monthly host):</strong><ul>
+<li>Stop the running server (<code>Ctrl-C</code>) to perform backups and audits, or bring up the replacement monthly host, and note the current public IPv4 address.</li>
+</ul>
+</li>
+<li><strong>Generate a private key and IP-SAN CSR:</strong><ul>
+<li>Write an OpenSSL configuration setting both <code>CN</code> and <code>subjectAltName</code> to the current public IP, generate <code>(server.key, server.csr)</code>, and confirm <code>IP Address:&lt;ip&gt;</code> appears in the CSR extensions:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><code class="hljs sh"><span class="hljs-built_in">cat</span> &gt; csr.conf &lt;&lt;<span class="hljs-string">&#x27;EOF&#x27;</span><br>[req]<br>default_bits       = 2048<br>prompt             = no<br>default_md         = sha256<br>distinguished_name = dn<br>req_extensions     = ext<br><br>[dn]<br>CN = &lt;ip&gt;<br><br>[ext]<br>subjectAltName = @alt<br><br>[alt]<br>IP.1 = &lt;ip&gt;<br>EOF<br><br>openssl req <span class="hljs-attr">-newkey</span> rsa:2048 <span class="hljs-attr">-nodes</span> <span class="hljs-attr">-keyout</span> server.key <span class="hljs-attr">-out</span> server.csr <span class="hljs-attr">-config</span> csr.conf<br>openssl req <span class="hljs-attr">-in</span> server.csr <span class="hljs-attr">-noout</span> <span class="hljs-attr">-subject</span> <span class="hljs-attr">-ext</span> subjectAltName<br></code></pre></td></tr></table></figure></li>
+</ul>
+</li>
+<li><strong>Create the certificate order and serve the HTTP validation file on port <code>80</code>:</strong><ul>
+<li>Submit the CSR to <code>POST https://api.zerossl.com/certificates</code> targeting <code>47</code> days <em>(note: as of late 2026, ZeroSSL’s REST API accepts <code>90</code> and <code>200</code> for <code>certificate_validity_days</code> and rejects other values with error <code>2807</code> <code>invalid_certificate_validity</code>, so pass <code>90</code> until <code>47</code> is supported under the March 2029 cap)</em>:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs sh">curl <span class="hljs-attr">-fsS</span> <span class="hljs-attr">-X</span> POST <span class="hljs-string">&quot;https://api.zerossl.com/certificates&quot;</span> \<br>  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: ApiKey &lt;api-key&gt;&quot;</span> \<br>  <span class="hljs-attr">--data-urlencode</span> <span class="hljs-string">&quot;certificate_domains=&lt;ip&gt;&quot;</span> \<br>  <span class="hljs-attr">--data-urlencode</span> <span class="hljs-string">&quot;certificate_validity_days=47&quot;</span> \<br>  <span class="hljs-attr">--data-urlencode</span> <span class="hljs-string">&quot;certificate_csr@server.csr&quot;</span><br></code></pre></td></tr></table></figure></li>
+<li>Read <code>id</code>, <code>file_validation_url_http</code> (path under <code>/.well-known/pki-validation/</code>), and <code>file_validation_content</code> from the JSON response.</li>
+<li>Serve the validation file over plain HTTP on port <code>80</code> while the application server is stopped:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs sh"><span class="hljs-built_in">mkdir</span> <span class="hljs-attr">-p</span> /tmp/dcv/.well-known/pki-validation<br><span class="hljs-built_in">printf</span> <span class="hljs-string">&#x27;%s\n&#x27;</span> <span class="hljs-string">&quot;&lt;line-1&gt;&quot;</span> <span class="hljs-string">&quot;&lt;line-2&gt;&quot;</span> &gt; /tmp/dcv/.well-known/pki-validation/&lt;filename&gt;.txt<br>python3 <span class="hljs-attr">-m</span> http.server 80 <span class="hljs-attr">--directory</span> /tmp/dcv<br></code></pre></td></tr></table></figure>
+<em>(If aborting before issuance, cancel the draft via <code>POST https://api.zerossl.com/certificates/&lt;id&gt;/cancel</code> to free its credit.)</em></li>
+</ul>
+</li>
+<li><strong>Trigger validation, assemble <code>fullchain.pem</code>, and clear port <code>80</code>:</strong><ul>
+<li>Start HTTP file validation:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs sh">curl <span class="hljs-attr">-fsS</span> <span class="hljs-attr">-X</span> POST <span class="hljs-string">&quot;https://api.zerossl.com/certificates/&lt;id&gt;/challenges&quot;</span> \<br>  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: ApiKey &lt;api-key&gt;&quot;</span> \<br>  <span class="hljs-attr">-d</span> <span class="hljs-string">&quot;validation_method=HTTP_CSR_HASH&quot;</span><br></code></pre></td></tr></table></figure></li>
+<li>Poll <code>GET https://api.zerossl.com/certificates/&lt;id&gt;</code> until <code>status</code> is <code>&quot;issued&quot;</code>, then download <code>/download/json</code> and concatenate <code>certificate.crt</code> followed by <code>ca_bundle.crt</code> into <code>fullchain.pem</code> (or fetch <code>/download/pem</code>):<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs sh">curl <span class="hljs-attr">-fsS</span> <span class="hljs-string">&quot;https://api.zerossl.com/certificates/&lt;id&gt;&quot;</span> \<br>  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: ApiKey &lt;api-key&gt;&quot;</span><br><br>curl <span class="hljs-attr">-fsS</span> <span class="hljs-string">&quot;https://api.zerossl.com/certificates/&lt;id&gt;/download/json&quot;</span> \<br>  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: ApiKey &lt;api-key&gt;&quot;</span> \<br>  | jq <span class="hljs-attr">-r</span> <span class="hljs-string">&#x27;.&quot;certificate.crt&quot; + &quot;\n&quot; + .&quot;ca_bundle.crt&quot;&#x27;</span> &gt; fullchain.pem<br></code></pre></td></tr></table></figure></li>
+<li>Confirm <code>fullchain.pem</code> and <code>server.key</code> match (<code>openssl x509 -in fullchain.pem -noout -pubkey | openssl md5</code> equals <code>openssl pkey -in server.key -pubout | openssl md5</code>), stop the temporary port-<code>80</code> HTTP server, and delete <code>/tmp/dcv</code>.</li>
+</ul>
+</li>
+<li><strong>Start the server and verify:</strong><ul>
+<li>Start the server binary with <code>fullchain.pem</code> and <code>server.key</code> and verify:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sh">openssl s_client <span class="hljs-attr">-connect</span> &lt;ip&gt;:&lt;port&gt; <span class="hljs-attr">-brief</span> &lt;/dev/null<br>curl <span class="hljs-attr">-fsS</span> https://&lt;ip&gt;:&lt;port&gt;/health<br></code></pre></td></tr></table></figure></li>
+<li>On IP rotation or retirement, optionally revoke the superseded certificate via <code>POST https://api.zerossl.com/certificates/&lt;old-id&gt;/revoke</code> with <code>reason=cessationOfOperation</code> or <code>Superseded</code> (note: revoking an issued ZeroSSL certificate does not refund a credit).</li>
+</ul>
+</li>
+</ol>
+<h3 id="Operational-Style-1"><a href="#Operational-Style-1" class="headerlink" title="Operational Style"></a>Operational Style</h3><ul>
+<li><strong>Zero-middleware &#x2F; single-binary:</strong> One self-contained server binary serves all traffic; validation uses a transient port-<code>80</code> file server only during the maintenance window, keeping CA&#x2F;ACME logic out of the application binary.</li>
+<li><strong>Ambient public trust:</strong> Clients connect against standard system trust stores and need only the current IP and port, not redistributed certificate files.</li>
+<li><strong>Unified monthly cadence:</strong> Server rental, paid CA subscription, manual stop&#x2F;audit&#x2F;backup, and fresh certificate issuance share one monthly maintenance cycle—preserving a ~2-week overlap margin even under 47-day certificates, with no background renewal daemon.</li>
+</ul>
+<p>Further reading: <a target="_blank" rel="noopener" href="https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html">OWASP REST Security Cheat Sheet</a> and <a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc8738">RFC 8738 (ACME IP Identifier Validation Extension)</a>.</p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Systems/" class="category-chain-item">Systems</a>
+  
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/reference/" class="print-no-link">#reference</a>
+      
+        <a href="/tags/systems/" class="print-no-link">#systems</a>
+      
+        <a href="/tags/linux/" class="print-no-link">#linux</a>
+      
+        <a href="/tags/web/" class="print-no-link">#web</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>Minimal HTTPS Deployment for Ephemeral Hosts</div>
+      <div>https://jifengwu2k.github.io/2026/12/27/Minimal-HTTPS-Deployment-for-Ephemeral-Hosts/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>Author</div>
+          <div>Jifeng Wu</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>Posted on</div>
+          <div>December 27, 2026</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>Licensed under</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - Attribution">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/12/08/Self-Contained-Directory-Structure-for-Deep-Learning-Models/" title="Self-Contained Directory Structure for Deep Learning Models">
+                        <span class="hidden-mobile">Self-Contained Directory Structure for Deep Learning Models</span>
+                        <span class="visible-mobile">Next</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+  
+  
+    <article id="comments" lazyload>
+      
+  <script type="text/javascript">
+    Fluid.utils.loadComments('#comments', function() {
+      var light = 'github-light';
+      var dark = 'github-dark';
+      var schema = document.documentElement.getAttribute('data-user-color-scheme');
+      if (schema === 'dark') {
+        schema = dark;
+      } else {
+        schema = light;
+      }
+      window.UtterancesThemeLight = light;
+      window.UtterancesThemeDark = dark;
+      var s = document.createElement('script');
+      s.setAttribute('src', 'https://utteranc.es/client.js');
+      s.setAttribute('repo', 'jifengwu2k/utterances');
+      s.setAttribute('issue-term', 'pathname');
+      
+      s.setAttribute('label', 'utterances');
+      
+      s.setAttribute('theme', schema);
+      s.setAttribute('crossorigin', 'anonymous');
+      document.getElementById('comments').appendChild(s);
+    })
+  </script>
+  <noscript>Please enable JavaScript to view the comments</noscript>
+
+
+    </article>
+  
+
+
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>Table of Contents</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+  
+  
+
+
+
+
+
+  <script>
+  Fluid.utils.createScript('https://lib.baomitu.com/mermaid/8.14.0/mermaid.min.js', function() {
+    mermaid.initialize({"theme":"default"});
+
+    Fluid.utils.listenDOMLoaded(function() {
+      Fluid.events.registerRefreshCallback(function() {
+        if ('mermaid' in window) {
+          mermaid.init();
+        }
+      });
+    });
+  });
+</script>
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">Search</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">Keyword</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.0/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.18.2/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    function isExpandAllEnabled() {
+      return CONFIG.toc && CONFIG.toc.expand_all === true;
+    }
+    function expandAllToc() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .tocbot-is-collapsed').removeClass('tocbot-is-collapsed');
+    }
+    function updateTocToggle($li, $childList) {
+      var $toggle = $li.children('.toc-toggle');
+      if ($toggle.length === 0) { return; }
+      var collapsed = $childList.hasClass('tocbot-is-collapsed');
+      $toggle
+        .toggleClass('toc-toggle-collapsed', collapsed)
+        .toggleClass('toc-toggle-expanded', !collapsed);
+    }
+    function bindTocToggle() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .toc-list-item').each(function() {
+        var $li = jQuery(this);
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) {
+          if ($li.children('.toc-toggle').length === 0) {
+            $li.prepend('<span class="toc-toggle toc-toggle-placeholder" aria-hidden="true">›</span>');
+          }
+          return;
+        }
+
+        if ($li.children('.toc-toggle').length === 0) {
+          $li.prepend('<span class="toc-toggle toc-toggle-expanded" aria-hidden="true">›</span>');
+        }
+        updateTocToggle($li, $childList);
+      });
+      jQuery('#toc-body').off('click.tocToggle').on('click.tocToggle', '.toc-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $li = jQuery(this).parent('.toc-list-item');
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) { return; }
+        $childList.toggleClass('tocbot-is-collapsed');
+        updateTocToggle($li, $childList);
+      });
+      if (!window.__tocToggleObserver) {
+        window.__tocToggleObserver = new MutationObserver(function(mutations) {
+          mutations.forEach(function(mutation) {
+            if (mutation.type !== 'attributes' || mutation.attributeName !== 'class') { return; }
+            var $list = jQuery(mutation.target);
+            var $li = $list.parent('.toc-list-item');
+            if ($li.length === 0) { return; }
+            updateTocToggle($li, $list);
+          });
+        });
+        jQuery('#toc-body ol').each(function() {
+          window.__tocToggleObserver.observe(this, { attributes: true });
+        });
+      }
+    }
+    var tocConfig = Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc);
+    if (isExpandAllEnabled()) {
+      tocConfig.collapseDepth = 6;
+    }
+    window.tocbot.init(tocConfig);
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+    expandAllToc();
+    bindTocToggle();
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+        expandAllToc();
+        bindTocToggle();
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/4.3.1/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  
+      <script>
+        if (!window.MathJax) {
+          window.MathJax = {
+            tex    : {
+              inlineMath: { '[+]': [['$', '$']] }
+            },
+            loader : {
+              load: ['ui/lazy']
+            },
+            options: {
+              renderActions: {
+                insertedScript: [200, () => {
+                  document.querySelectorAll('mjx-container').forEach(node => {
+                    let target = node.parentNode;
+                    if (target.nodeName.toLowerCase() === 'li') {
+                      target.parentNode.classList.add('has-jax');
+                    }
+                  });
+                }, '', false]
+              }
+            }
+          };
+        } else {
+          MathJax.startup.document.state(0);
+          MathJax.texReset();
+          MathJax.typeset();
+          MathJax.typesetPromise();
+        }
+
+        Fluid.events.registerRefreshCallback(function() {
+          if ('MathJax' in window && MathJax.startup.document && typeof MathJax.startup.document.state === 'function') {
+            MathJax.startup.document.state(0);
+            MathJax.texReset();
+            MathJax.typeset();
+            MathJax.typesetPromise();
+          }
+        });
+      </script>
+    
+
+  <script  src="https://lib.baomitu.com/mathjax/3.2.2/es5/tex-mml-chtml.js" ></script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">Blog works best with JavaScript enabled</div>
+  </noscript>
+</body>
+</html>
