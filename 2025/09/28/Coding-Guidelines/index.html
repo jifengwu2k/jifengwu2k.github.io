@@ -27,13 +27,14 @@
 <meta property="og:description" content="Language-specific coding guidelines, available for download as standalone AGENTS.md files.">
 <meta property="og:locale" content="en_US">
 <meta property="article:published_time" content="2025-09-28T07:00:00.000Z">
-<meta property="article:modified_time" content="2026-12-01T08:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-29T08:00:00.000Z">
 <meta property="article:author" content="Jifeng Wu">
 <meta property="article:tag" content="c++">
 <meta property="article:tag" content="coding-guidelines">
 <meta property="article:tag" content="python">
 <meta property="article:tag" content="reference">
 <meta property="article:tag" content="shell">
+<meta property="article:tag" content="yaml">
 <meta name="twitter:card" content="summary_large_image">
   
   
@@ -361,7 +362,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          3k words
+          4k words
         
       </span>
     
@@ -372,7 +373,7 @@
         
         
         
-          25 mins
+          34 mins
         
       </span>
     
@@ -445,6 +446,11 @@
 <td><a href="/static/coding-guidelines/web-scraping/AGENTS.md">View</a></td>
 <td><code>curl -fsSL https://jifengwu2k.github.io/static/coding-guidelines/web-scraping/AGENTS.md -o AGENTS.md</code></td>
 </tr>
+<tr>
+<td><strong>YAML</strong></td>
+<td><a href="/static/coding-guidelines/yaml/AGENTS.md">View</a></td>
+<td><code>curl -fsSL https://jifengwu2k.github.io/static/coding-guidelines/yaml/AGENTS.md -o AGENTS.md</code></td>
+</tr>
 </tbody></table>
 <h2 id="Overview-by-Language"><a href="#Overview-by-Language" class="headerlink" title="Overview by Language"></a>Overview by Language</h2><h3 id="C"><a href="#C" class="headerlink" title="C++"></a>C++</h3><ul>
 <li><strong>Philosophy</strong>: Prioritize modularity, clarity, and accelerator portability (GPU&#x2F;FPGA&#x2F;HLS) over manual low-level hacks; treat C++ as a platform-level language with explicit POSIX + Itanium ABI expectations.</li>
@@ -465,6 +471,11 @@
 <li><strong>Snapshot-first Workflow</strong>: Save raw snapshots first and parse later; spot-check representative pages before designing to map structural variability, missing fields, and edge cases.</li>
 <li><strong>Faithful Raw Layer</strong>: Mirror the page’s headings and groupings 1:1 for traceability; preserve original display strings and allow null for absent fields—no lossy cleanup, type coercion, or derived values—deferring domain normalization downstream.</li>
 <li><strong>DOM-driven Extraction</strong>: Prefer DOM anchors and XPath over regex or ad-hoc string operations; traverse root-to-child nodes in one pass; validate extractors across the corpus (null coverage, suspicious values) and refine scripts, schemas, and data iteratively.</li>
+</ul>
+<h3 id="YAML"><a href="#YAML" class="headerlink" title="YAML"></a>YAML</h3><ul>
+<li><strong>Static Data (Markdown–JSON Hybrid + <code>#</code> Comments)</strong>: Use YAML exclusively for single-document, self-contained static structured data in the JSON data model—combining Markdown’s 2-space outline readability and unquoted plain strings with JSON’s strict scalar types, plus <code>#</code> comments that neither Markdown nor JSON supports (omitting directives, multi-document markers, anchors&#x2F;aliases&#x2F;merge keys, tags, and embedded expressions or scripts).</li>
+<li><strong>2-Space Non-Empty Block Layout</strong>: Indent by 2 spaces per level, indent <code>- </code> by 2 spaces under its parent key with nested mapping keys starting on the <code>- </code> line, write every mapping and sequence as a non-empty block collection with plain identifier keys, and represent empty or absent collections via <code>null</code> or key omission.</li>
+<li><strong>JSON-Aligned Single-Line Scalars</strong>: Keep scalars on one line; quote strings when and only when needed for syntax or type disambiguation using JSON double quotes and escapes (<code>&quot;...&quot;</code>), and use lowercase <code>true</code>&#x2F;<code>false</code>, lowercase <code>null</code>, and base-10 numbers in the JSON &#x2F; strict-YAML intersection (<code>0</code>, <code>42</code>, <code>-17</code>, <code>0.25</code>, <code>1.25e-4</code>).</li>
 </ul>
 
                 
@@ -508,6 +519,8 @@
         <a href="/tags/python/" class="print-no-link">#python</a>
       
         <a href="/tags/shell/" class="print-no-link">#shell</a>
+      
+        <a href="/tags/yaml/" class="print-no-link">#yaml</a>
       
     </div>
   

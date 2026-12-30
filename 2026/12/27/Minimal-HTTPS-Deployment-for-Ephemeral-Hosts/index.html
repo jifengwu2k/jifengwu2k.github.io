@@ -27,7 +27,7 @@
 <meta property="og:description" content="Two zero-middleware HTTPS deployment workflows for internet-facing services on changing hosts or public IPs—explicit-trust self-signed certificates vs. monthly Public CA certificates.">
 <meta property="og:locale" content="en_US">
 <meta property="article:published_time" content="2026-12-27T08:00:00.000Z">
-<meta property="article:modified_time" content="2026-12-27T08:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-29T08:00:00.000Z">
 <meta property="article:author" content="Jifeng Wu">
 <meta property="article:tag" content="linux">
 <meta property="article:tag" content="reference">
@@ -360,7 +360,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          10k words
+          3.6k words
         
       </span>
     
@@ -371,7 +371,7 @@
         
         
         
-          85 mins
+          30 mins
         
       </span>
     
@@ -417,92 +417,53 @@
                 
                 <p>When exposing an internet-facing service (whether a REST API, web backend, or internal tool), authentication tokens or API keys alone do not encrypt traffic or prevent abuse—you also need HTTPS (TLS) and basic resource limits. Many deployments reach for reverse proxies, ACME daemons, or container orchestrators by default, even when a single TLS-capable server binary on an ephemeral host or changing IP address is enough.</p>
 <p>This post outlines two minimal, zero-middleware HTTPS workflows—one using self-signed certificates with explicit client trust, and one using monthly Public CA certificates aligned with a monthly server rental and maintenance cycle.</p>
-<h2 id="Theory"><a href="#Theory" class="headerlink" title="Theory"></a>Theory</h2><ul>
-<li><strong>HTTPS &#x3D; HTTP over TLS.</strong> TLS encrypts traffic, prevents tampering, and proves server identity via an <strong>X.509 certificate</strong> (public key + <code>SubjectAltName</code> [SAN] + validity window + issuer signature) paired with a secret <strong>private key</strong>, serialized in <strong>PEM</strong> format (<code>-----BEGIN CERTIFICATE-----</code> &#x2F; <code>-----BEGIN PRIVATE KEY-----</code>).</li>
-<li><strong>Certificate verification:</strong> Clients accept a certificate only if its SAN matches the URL’s hostname or IP address and it chains to a trusted anchor:<ul>
-<li><em>Public CAs</em> (e.g., ZeroSSL, Let’s Encrypt) are pre-trusted by operating systems and <code>curl</code> for public domains and supported public IPs (never private IPs).</li>
-<li><em>Explicit trust</em> (<code>curl --cacert server.crt ...</code>, like <code>ssh -i</code>) trusts one specific certificate for any IP or hostname without a public CA. Never use <code>curl -k</code> (which skips identity verification).</li>
-</ul>
-</li>
-<li><strong>Public-CA IP validation (CA&#x2F;B Forum BR §3.2.2.5):</strong> Email and forward DNS are disallowed for raw IPs. Control must be proven on port <code>80</code> or <code>443</code> via <strong>HTTP&#x2F;HTTPS file upload</strong> (<code>/.well-known/pki-validation/&lt;file&gt;.txt</code>, §3.2.2.5.1) or <strong>ACME <code>http-01</code>&#x2F;<code>tls-alpn-01</code></strong> (RFC 8738 with multi-perspective corroboration), or via a reverse-DNS TXT record (§3.2.2.5.8, usually unavailable on rented hosts).</li>
-<li><strong>Certificate chains:</strong> Public CAs sign leaf certificates (<code>certificate.crt</code>) with an intermediate CA (<code>ca_bundle.crt</code>). Most TLS server libraries expect the concatenated chain (<code>certificate.crt</code> followed by <code>ca_bundle.crt</code>, i.e., <code>fullchain.pem</code>) in the certificate path so clients can verify the full chain.</li>
-<li><strong>Lifetime schedule (CA&#x2F;B Forum Ballot SC-081v3):</strong> Max single-certificate validity and domain&#x2F;IP validation (DCV) data reuse for publicly trusted CAs step down in phases: <strong>200 days</strong> (from March 15, 2026) → <strong>100 days</strong> (March 15, 2027) → <strong>47 days</strong> &#x2F; 46 effective days with <strong>10-day</strong> DCV reuse (March 15, 2029). Annual CA plans issue certificates in segments up to the active cap, and free Let’s Encrypt IP certificates require the <strong>160-hour &#x2F; ~6.6-day</strong> <code>shortlived</code> profile. Self-signed certificates are exempt—you pick any <code>-days</code> (<code>90</code>, <code>365</code>, <code>3650</code>, etc.), though clients still enforce <code>NotAfter</code>.</li>
-<li><strong>Privileged ports:</strong> Ports <code>&lt; 1024</code> (<code>80</code>, <code>443</code>) require <code>root</code> or <code>CAP_NET_BIND_SERVICE</code> on Linux.</li>
-<li><strong>Transport vs. application security:</strong> TLS secures the wire; the application must still enforce authentication, authorization, input validation, request size&#x2F;timeout bounds, and concurrency&#x2F;rate limits (<code>429</code>&#x2F;<code>503</code>).</li>
-</ul>
 <h2 id="Shared-Assumptions"><a href="#Shared-Assumptions" class="headerlink" title="Shared Assumptions"></a>Shared Assumptions</h2><ul>
-<li>The server’s hostname and&#x2F;or IP address can change at any time.</li>
+<li>The server’s hostname and &#x2F; or IP address can change at any time.</li>
 <li>The operator can manually <code>Ctrl-C</code> and restart the server at any time.</li>
+<li>The server binary accepts a PEM certificate path and private key path directly.</li>
 <li>No separate CA hierarchy, ACMEv2 daemon, or live certificate reload is needed.</li>
 </ul>
 <h2 id="Option-1-Self-Signed-Certificate-with-Explicit-Trust"><a href="#Option-1-Self-Signed-Certificate-with-Explicit-Trust" class="headerlink" title="Option 1: Self-Signed Certificate with Explicit Trust"></a>Option 1: Self-Signed Certificate with Explicit Trust</h2><h3 id="Assumptions"><a href="#Assumptions" class="headerlink" title="Assumptions"></a>Assumptions</h3><ul>
 <li>The operator directly issues PEM certificates and keys, and clients rely on explicit certificate trust (<code>--cacert</code>) rather than ambient OS&#x2F;browser trust.</li>
 <li>When the hostname or IP changes, the operator redistributes the new certificate to clients and abandons the old one.</li>
 </ul>
-<h3 id="Workflow"><a href="#Workflow" class="headerlink" title="Workflow"></a>Workflow</h3><ol>
-<li><strong>Enable TLS and resource limits in the server:</strong><ul>
-<li>Configure the server binary to accept a PEM certificate path and private key path directly (terminating TLS in-process without a reverse proxy).</li>
-<li>Bound maximum request payload sizes, read&#x2F;write timeouts, authentication, input validation, and <code>429</code>&#x2F;<code>503</code> concurrency&#x2F;rate limits in the application.</li>
-</ul>
-</li>
-<li><strong>Issue and inspect a self-signed PEM pair</strong> with the current IP or hostname in <code>SubjectAltName</code>:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs sh"><span class="hljs-comment"># Issue ECDSA P-256 self-signed cert + private key</span><br>openssl req <span class="hljs-attr">-x509</span> <span class="hljs-attr">-newkey</span> ec <span class="hljs-attr">-pkeyopt</span> ec_paramgen_curve:prime256v1 <span class="hljs-attr">-nodes</span> \<br>  <span class="hljs-attr">-keyout</span> server.key <span class="hljs-attr">-out</span> server.crt <span class="hljs-attr">-days</span> 365 <span class="hljs-attr">-subj</span> <span class="hljs-string">&quot;/CN=&lt;host-or-ip&gt;&quot;</span> \<br>  <span class="hljs-attr">-addext</span> <span class="hljs-string">&quot;subjectAltName=IP:&lt;ip&gt;&quot;</span>   <span class="hljs-comment"># or DNS:&lt;hostname&gt;</span><br><br><span class="hljs-comment"># Inspect subject, SANs, and expiry</span><br>openssl x509 <span class="hljs-attr">-in</span> server.crt <span class="hljs-attr">-noout</span> <span class="hljs-attr">-subject</span> <span class="hljs-attr">-ext</span> subjectAltName <span class="hljs-attr">-dates</span><br><br><span class="hljs-comment"># Verify cert and key match (outputs should be identical)</span><br>openssl x509 <span class="hljs-attr">-in</span> server.crt <span class="hljs-attr">-noout</span> <span class="hljs-attr">-pubkey</span> | openssl md5<br>openssl pkey <span class="hljs-attr">-in</span> server.key <span class="hljs-attr">-pubout</span> | openssl md5<br></code></pre></td></tr></table></figure></li>
-<li><strong>Run and verify:</strong><ul>
-<li>Start the server on its chosen TCP port (open that port in the firewall and expose no plain HTTP API port; use an unprivileged port unless running as <code>root</code> or with <code>CAP_NET_BIND_SERVICE</code>).</li>
-<li>Distribute <code>server.crt</code> to clients and test with explicit trust (no <code>-k</code>):<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sh">openssl s_client <span class="hljs-attr">-connect</span> &lt;ip-or-host&gt;:&lt;port&gt; <span class="hljs-attr">-CAfile</span> server.crt <span class="hljs-attr">-brief</span> &lt;/dev/null<br>curl <span class="hljs-attr">--cacert</span> server.crt https://&lt;ip-or-host&gt;:&lt;port&gt;/health<br></code></pre></td></tr></table></figure></li>
-</ul>
-</li>
-<li><strong>Rotate on IP&#x2F;hostname change (or expiry):</strong> Generate a new <code>(server.crt, server.key)</code> for the new IP&#x2F;hostname, replace the files on the server, <code>Ctrl-C</code> and restart the server, redistribute <code>server.crt</code> to clients, and abandon the old certificate.</li>
-</ol>
-<h3 id="Operational-Style"><a href="#Operational-Style" class="headerlink" title="Operational Style"></a>Operational Style</h3><ul>
-<li><strong>Zero-middleware &#x2F; single-binary:</strong> One self-contained server binary on a single chosen port; no reverse proxy, ACME daemon, or orchestrator.</li>
-<li><strong>Explicit-trust (like <code>ssh -i</code>):</strong> No ambient system trust stores; clients pass <code>--cacert server.crt</code> explicitly and the server reads the PEM paths it is given.</li>
-<li><strong>Ephemeral-identity, interactive:</strong> IPs, hostnames, and certificates are disposable (re-issue, redistribute, abandon old ones), while the process is managed interactively (<code>tmux</code> &#x2F; <code>Ctrl-C</code>) with minimal ceremony. Because <code>-days</code> is arbitrary, certificate lifetime can be sized directly to your server rental or auditing cycle (e.g. <code>365</code> days or longer) rather than forcing a monthly renewal cadence.</li>
-</ul>
+<h3 id="Workflow"><a href="#Workflow" class="headerlink" title="Workflow"></a>Workflow</h3><p>Issue and inspect a self-signed PEM pair with the current IP or hostname in <code>SubjectAltName</code>.</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs sh"><span class="hljs-comment"># Issue ECDSA P-256 self-signed cert + private key</span><br>openssl req <span class="hljs-attr">-x509</span> <span class="hljs-attr">-newkey</span> ec <span class="hljs-attr">-pkeyopt</span> ec_paramgen_curve:prime256v1 <span class="hljs-attr">-nodes</span> \<br>  <span class="hljs-attr">-keyout</span> private.key <span class="hljs-attr">-out</span> server.crt <span class="hljs-attr">-days</span> 365 <span class="hljs-attr">-subj</span> <span class="hljs-string">&quot;/CN=&lt;host-or-ip&gt;&quot;</span> \<br>  <span class="hljs-attr">-addext</span> <span class="hljs-string">&quot;subjectAltName=IP:&lt;ip&gt;&quot;</span>   <span class="hljs-comment"># or DNS:&lt;hostname&gt;</span><br></code></pre></td></tr></table></figure>
+
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sh"><span class="hljs-comment"># Inspect subject, SANs, and expiry</span><br>openssl x509 <span class="hljs-attr">-in</span> server.crt <span class="hljs-attr">-noout</span> <span class="hljs-attr">-subject</span> <span class="hljs-attr">-ext</span> subjectAltName <span class="hljs-attr">-dates</span><br></code></pre></td></tr></table></figure>
+
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs sh"><span class="hljs-comment"># Verify cert and key match (outputs should be identical)</span><br>openssl x509 <span class="hljs-attr">-in</span> server.crt <span class="hljs-attr">-noout</span> <span class="hljs-attr">-pubkey</span> | openssl md5<br>openssl pkey <span class="hljs-attr">-in</span> private.key <span class="hljs-attr">-pubout</span> | openssl md5<br></code></pre></td></tr></table></figure>
+
+<p>Start the server on its chosen TCP port.</p>
+<p>Distribute <code>server.crt</code> to clients and test with explicit trust.</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sh">openssl s_client <span class="hljs-attr">-connect</span> &lt;host-or-ip&gt;:&lt;port&gt; <span class="hljs-attr">-CAfile</span> server.crt <span class="hljs-attr">-brief</span> &lt;/dev/null<br>curl <span class="hljs-attr">--cacert</span> server.crt https://&lt;host-or-ip&gt;:&lt;port&gt;/health<br></code></pre></td></tr></table></figure>
+
+<p>Rotate on hostname &#x2F; IP change. Generate a new <code>(server.crt, private.key)</code>, restart the server, redistribute <code>server.crt</code> to clients, and abandon the old certificate.</p>
 <h2 id="Option-2-Monthly-Public-CA-Certificate-for-a-Public-IP"><a href="#Option-2-Monthly-Public-CA-Certificate-for-a-Public-IP" class="headerlink" title="Option 2: Monthly Public CA Certificate for a Public IP"></a>Option 2: Monthly Public CA Certificate for a Public IP</h2><h3 id="Assumptions-1"><a href="#Assumptions-1" class="headerlink" title="Assumptions"></a>Assumptions</h3><ul>
-<li>The host has a <strong>publicly routable IPv4 address</strong> (not private or NAT-only) that may change when a new server is rented.</li>
-<li>Clients rely on ambient OS&#x2F;<code>curl</code>&#x2F;browser trust rather than out-of-band certificate redistribution.</li>
-<li>TCP port <code>80</code> can be opened in the firewall and temporarily bound during validation, alongside the HTTPS service port.</li>
-<li>A paid CA subscription (e.g., ZeroSSL Basic, which limits concurrent active certificates rather than charging per IP change and frees slots as certificates expire) and its <strong>REST API key</strong> are provisioned and held locally by the operator.</li>
+<li>The host has a <strong>publicly routable IPv4 address</strong> that may change when a new server is rented.</li>
+<li>Clients rely on ambient OS &#x2F; <code>curl</code> &#x2F; browser trust rather than out-of-band certificate redistribution.</li>
+<li>TCP port <code>80</code> can be opened in the firewall and temporarily bound during validation.</li>
+<li>A paid CA subscription (e.g., ZeroSSL Basic, which limits concurrent active certificates rather than charging per IP change and frees slots as certificates expire).</li>
 <li>Server rental, CA subscription, manual server stop (<code>Ctrl-C</code>), backup&#x2F;auditing, and certificate issuance&#x2F;renewal are aligned on a <strong>shared monthly cycle</strong>.</li>
 </ul>
-<h3 id="Workflow-1"><a href="#Workflow-1" class="headerlink" title="Workflow"></a>Workflow</h3><ol>
-<li><strong>Enable TLS and resource limits in the server:</strong><ul>
-<li>Configure the server binary with TLS, timeouts, payload limits, authentication, and <code>429</code>&#x2F;<code>503</code> limits as in Option 1, pointing the certificate path at the full certificate chain (<code>fullchain.pem</code>).</li>
-</ul>
-</li>
-<li><strong>Stop and audit on the monthly cycle (or provision the new monthly host):</strong><ul>
-<li>Stop the running server (<code>Ctrl-C</code>) to perform backups and audits, or bring up the replacement monthly host, and note the current public IPv4 address.</li>
-</ul>
-</li>
-<li><strong>Generate a private key and IP-SAN CSR:</strong><ul>
-<li>Write an OpenSSL configuration setting both <code>CN</code> and <code>subjectAltName</code> to the current public IP, generate <code>(server.key, server.csr)</code>, and confirm <code>IP Address:&lt;ip&gt;</code> appears in the CSR extensions:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><code class="hljs sh"><span class="hljs-built_in">cat</span> &gt; csr.conf &lt;&lt;<span class="hljs-string">&#x27;EOF&#x27;</span><br>[req]<br>default_bits       = 2048<br>prompt             = no<br>default_md         = sha256<br>distinguished_name = dn<br>req_extensions     = ext<br><br>[dn]<br>CN = &lt;ip&gt;<br><br>[ext]<br>subjectAltName = @alt<br><br>[alt]<br>IP.1 = &lt;ip&gt;<br>EOF<br><br>openssl req <span class="hljs-attr">-newkey</span> rsa:2048 <span class="hljs-attr">-nodes</span> <span class="hljs-attr">-keyout</span> server.key <span class="hljs-attr">-out</span> server.csr <span class="hljs-attr">-config</span> csr.conf<br>openssl req <span class="hljs-attr">-in</span> server.csr <span class="hljs-attr">-noout</span> <span class="hljs-attr">-subject</span> <span class="hljs-attr">-ext</span> subjectAltName<br></code></pre></td></tr></table></figure></li>
-</ul>
-</li>
-<li><strong>Create the certificate order and serve the HTTP validation file on port <code>80</code>:</strong><ul>
-<li>Submit the CSR to <code>POST https://api.zerossl.com/certificates</code> targeting <code>47</code> days <em>(note: as of late 2026, ZeroSSL’s REST API accepts <code>90</code> and <code>200</code> for <code>certificate_validity_days</code> and rejects other values with error <code>2807</code> <code>invalid_certificate_validity</code>, so pass <code>90</code> until <code>47</code> is supported under the March 2029 cap)</em>:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs sh">curl <span class="hljs-attr">-fsS</span> <span class="hljs-attr">-X</span> POST <span class="hljs-string">&quot;https://api.zerossl.com/certificates&quot;</span> \<br>  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: ApiKey &lt;api-key&gt;&quot;</span> \<br>  <span class="hljs-attr">--data-urlencode</span> <span class="hljs-string">&quot;certificate_domains=&lt;ip&gt;&quot;</span> \<br>  <span class="hljs-attr">--data-urlencode</span> <span class="hljs-string">&quot;certificate_validity_days=47&quot;</span> \<br>  <span class="hljs-attr">--data-urlencode</span> <span class="hljs-string">&quot;certificate_csr@server.csr&quot;</span><br></code></pre></td></tr></table></figure></li>
-<li>Read <code>id</code>, <code>file_validation_url_http</code> (path under <code>/.well-known/pki-validation/</code>), and <code>file_validation_content</code> from the JSON response.</li>
-<li>Serve the validation file over plain HTTP on port <code>80</code> while the application server is stopped:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs sh"><span class="hljs-built_in">mkdir</span> <span class="hljs-attr">-p</span> /tmp/dcv/.well-known/pki-validation<br><span class="hljs-built_in">printf</span> <span class="hljs-string">&#x27;%s\n&#x27;</span> <span class="hljs-string">&quot;&lt;line-1&gt;&quot;</span> <span class="hljs-string">&quot;&lt;line-2&gt;&quot;</span> &gt; /tmp/dcv/.well-known/pki-validation/&lt;filename&gt;.txt<br>python3 <span class="hljs-attr">-m</span> http.server 80 <span class="hljs-attr">--directory</span> /tmp/dcv<br></code></pre></td></tr></table></figure>
-<em>(If aborting before issuance, cancel the draft via <code>POST https://api.zerossl.com/certificates/&lt;id&gt;/cancel</code> to free its credit.)</em></li>
-</ul>
-</li>
-<li><strong>Trigger validation, assemble <code>fullchain.pem</code>, and clear port <code>80</code>:</strong><ul>
-<li>Start HTTP file validation:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs sh">curl <span class="hljs-attr">-fsS</span> <span class="hljs-attr">-X</span> POST <span class="hljs-string">&quot;https://api.zerossl.com/certificates/&lt;id&gt;/challenges&quot;</span> \<br>  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: ApiKey &lt;api-key&gt;&quot;</span> \<br>  <span class="hljs-attr">-d</span> <span class="hljs-string">&quot;validation_method=HTTP_CSR_HASH&quot;</span><br></code></pre></td></tr></table></figure></li>
-<li>Poll <code>GET https://api.zerossl.com/certificates/&lt;id&gt;</code> until <code>status</code> is <code>&quot;issued&quot;</code>, then download <code>/download/json</code> and concatenate <code>certificate.crt</code> followed by <code>ca_bundle.crt</code> into <code>fullchain.pem</code> (or fetch <code>/download/pem</code>):<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs sh">curl <span class="hljs-attr">-fsS</span> <span class="hljs-string">&quot;https://api.zerossl.com/certificates/&lt;id&gt;&quot;</span> \<br>  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: ApiKey &lt;api-key&gt;&quot;</span><br><br>curl <span class="hljs-attr">-fsS</span> <span class="hljs-string">&quot;https://api.zerossl.com/certificates/&lt;id&gt;/download/json&quot;</span> \<br>  <span class="hljs-attr">-H</span> <span class="hljs-string">&quot;Authorization: ApiKey &lt;api-key&gt;&quot;</span> \<br>  | jq <span class="hljs-attr">-r</span> <span class="hljs-string">&#x27;.&quot;certificate.crt&quot; + &quot;\n&quot; + .&quot;ca_bundle.crt&quot;&#x27;</span> &gt; fullchain.pem<br></code></pre></td></tr></table></figure></li>
-<li>Confirm <code>fullchain.pem</code> and <code>server.key</code> match (<code>openssl x509 -in fullchain.pem -noout -pubkey | openssl md5</code> equals <code>openssl pkey -in server.key -pubout | openssl md5</code>), stop the temporary port-<code>80</code> HTTP server, and delete <code>/tmp/dcv</code>.</li>
-</ul>
-</li>
-<li><strong>Start the server and verify:</strong><ul>
-<li>Start the server binary with <code>fullchain.pem</code> and <code>server.key</code> and verify:<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sh">openssl s_client <span class="hljs-attr">-connect</span> &lt;ip&gt;:&lt;port&gt; <span class="hljs-attr">-brief</span> &lt;/dev/null<br>curl <span class="hljs-attr">-fsS</span> https://&lt;ip&gt;:&lt;port&gt;/health<br></code></pre></td></tr></table></figure></li>
-<li>On IP rotation or retirement, optionally revoke the superseded certificate via <code>POST https://api.zerossl.com/certificates/&lt;old-id&gt;/revoke</code> with <code>reason=cessationOfOperation</code> or <code>Superseded</code> (note: revoking an issued ZeroSSL certificate does not refund a credit).</li>
-</ul>
-</li>
-</ol>
-<h3 id="Operational-Style-1"><a href="#Operational-Style-1" class="headerlink" title="Operational Style"></a>Operational Style</h3><ul>
-<li><strong>Zero-middleware &#x2F; single-binary:</strong> One self-contained server binary serves all traffic; validation uses a transient port-<code>80</code> file server only during the maintenance window, keeping CA&#x2F;ACME logic out of the application binary.</li>
-<li><strong>Ambient public trust:</strong> Clients connect against standard system trust stores and need only the current IP and port, not redistributed certificate files.</li>
-<li><strong>Unified monthly cadence:</strong> Server rental, paid CA subscription, manual stop&#x2F;audit&#x2F;backup, and fresh certificate issuance share one monthly maintenance cycle—preserving a ~2-week overlap margin even under 47-day certificates, with no background renewal daemon.</li>
-</ul>
-<p>Further reading: <a target="_blank" rel="noopener" href="https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html">OWASP REST Security Cheat Sheet</a> and <a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc8738">RFC 8738 (ACME IP Identifier Validation Extension)</a>.</p>
+<h3 id="Workflow-1"><a href="#Workflow-1" class="headerlink" title="Workflow"></a>Workflow</h3><p>In the CA’s web dashboard, create a certificate order for <code>&lt;ip&gt;</code> and choose HTTP file validation.</p>
+<p>Serve the provided auth file over plain HTTP on port <code>80</code> so it is reachable at <code>http://&lt;ip&gt;/.well-known/pki-validation/&lt;auth-file&gt;</code>.</p>
+<p>Trigger validation in the CA dashboard and download the issued bundle (<code>certificate.crt</code>, <code>ca_bundle.crt</code>, and <code>private.key</code>).</p>
+<p>Stop the temporary port-<code>80</code> HTTP server.</p>
+<p>Concatenate <code>certificate.crt</code> followed by <code>ca_bundle.crt</code> into <code>server.crt</code>.</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs sh">awk 1 certificate.crt ca_bundle.crt &gt; server.crt<br></code></pre></td></tr></table></figure>
+
+<p>Verify the SAN, expiry.</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs sh">openssl x509 <span class="hljs-attr">-in</span> server.crt <span class="hljs-attr">-noout</span> <span class="hljs-attr">-subject</span> <span class="hljs-attr">-ext</span> subjectAltName <span class="hljs-attr">-dates</span><br></code></pre></td></tr></table></figure>
+
+<p>Verify key match.</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sh">openssl x509 <span class="hljs-attr">-in</span> server.crt <span class="hljs-attr">-noout</span> <span class="hljs-attr">-pubkey</span> | openssl md5<br>openssl pkey <span class="hljs-attr">-in</span> private.key <span class="hljs-attr">-pubout</span> | openssl md5<br></code></pre></td></tr></table></figure>
+
+<p>Start the server on its chosen TCP port with <code>server.crt</code> and <code>private.key</code>.</p>
+<p>Verify.</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sh">openssl s_client <span class="hljs-attr">-connect</span> &lt;ip&gt;:&lt;port&gt; <span class="hljs-attr">-brief</span> &lt;/dev/null<br>curl <span class="hljs-attr">-fsS</span> https://&lt;ip&gt;:&lt;port&gt;/health<br></code></pre></td></tr></table></figure>
+
+<p>On IP rotation or retirement, optionally revoke the superseded certificate in the CA dashboard.</p>
 
                 
               </div>
