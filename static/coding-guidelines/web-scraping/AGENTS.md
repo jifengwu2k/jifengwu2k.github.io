@@ -1,0 +1,8 @@
+- If possible, save raw snapshots first, parse later.
+- Spot-check before designing. Inspect representative snapshots first to map structural variability, missing fields, and edge cases.
+- Mirror the page in the raw layer. Keep field names and groupings faithful to the page's headings and layout for 1:1 traceability; defer domain normalization to a separate downstream step.
+- Preserve raw values. Keep original display strings and allow null for anything absent -- avoid lossy cleanup, type coercion, or derived values during extraction.
+- Use DOM structure, not text scraping. Prefer DOM anchors and XPath; avoid regex and ad-hoc string operations.
+- Traverse structurally. Go from root to child nodes in one pass, retaining intermediate DOM nodes as needed.
+- Validate against real output. Run the extractor across the corpus, inspect null coverage and suspicious values, and refine broken structural assumptions.
+- Iterative co-design. Scripts, schema, and extracted data evolve together; refine as DOM realities become clear.

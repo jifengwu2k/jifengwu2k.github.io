@@ -19,12 +19,12 @@
   <meta name="author" content="Jifeng Wu">
   <meta name="keywords" content="">
   
-    <meta name="description" content="Language-specific coding guidelines for C++, Python, and Shell, available for download as standalone AGENTS.md files.">
+    <meta name="description" content="Language-specific coding guidelines, available for download as standalone AGENTS.md files.">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Coding Guidelines">
 <meta property="og:url" content="https://jifengwu2k.github.io/2025/09/28/Coding-Guidelines/index.html">
 <meta property="og:site_name" content="Jifeng Wu&#39;s Personal Website">
-<meta property="og:description" content="Language-specific coding guidelines for C++, Python, and Shell, available for download as standalone AGENTS.md files.">
+<meta property="og:description" content="Language-specific coding guidelines, available for download as standalone AGENTS.md files.">
 <meta property="og:locale" content="en_US">
 <meta property="article:published_time" content="2025-09-28T07:00:00.000Z">
 <meta property="article:modified_time" content="2026-12-01T08:00:00.000Z">
@@ -361,7 +361,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          2.3k words
+          3k words
         
       </span>
     
@@ -372,7 +372,7 @@
         
         
         
-          20 mins
+          25 mins
         
       </span>
     
@@ -421,28 +421,29 @@
 <thead>
 <tr>
 <th>Language</th>
-<th>Download</th>
 <th>View Raw</th>
 <th>Quick Fetch</th>
 </tr>
 </thead>
 <tbody><tr>
 <td><strong>C++</strong></td>
-<td><a href="/static/coding-guidelines/cpp/AGENTS.md" download="AGENTS.md">Download AGENTS.md</a></td>
 <td><a href="/static/coding-guidelines/cpp/AGENTS.md">View</a></td>
 <td><code>curl -fsSL https://jifengwu2k.github.io/static/coding-guidelines/cpp/AGENTS.md -o AGENTS.md</code></td>
 </tr>
 <tr>
 <td><strong>Python</strong></td>
-<td><a href="/static/coding-guidelines/python/AGENTS.md" download="AGENTS.md">Download AGENTS.md</a></td>
 <td><a href="/static/coding-guidelines/python/AGENTS.md">View</a></td>
 <td><code>curl -fsSL https://jifengwu2k.github.io/static/coding-guidelines/python/AGENTS.md -o AGENTS.md</code></td>
 </tr>
 <tr>
 <td><strong>Shell</strong></td>
-<td><a href="/static/coding-guidelines/shell/AGENTS.md" download="AGENTS.md">Download AGENTS.md</a></td>
 <td><a href="/static/coding-guidelines/shell/AGENTS.md">View</a></td>
 <td><code>curl -fsSL https://jifengwu2k.github.io/static/coding-guidelines/shell/AGENTS.md -o AGENTS.md</code></td>
+</tr>
+<tr>
+<td><strong>Web Scraping</strong></td>
+<td><a href="/static/coding-guidelines/web-scraping/AGENTS.md">View</a></td>
+<td><code>curl -fsSL https://jifengwu2k.github.io/static/coding-guidelines/web-scraping/AGENTS.md -o AGENTS.md</code></td>
 </tr>
 </tbody></table>
 <h2 id="Overview-by-Language"><a href="#Overview-by-Language" class="headerlink" title="Overview by Language"></a>Overview by Language</h2><h3 id="C"><a href="#C" class="headerlink" title="C++"></a>C++</h3><ul>
@@ -459,6 +460,11 @@
 <li><strong>POSIX String &amp; Pipeline Idioms</strong>: Parameter expansion suffix stripping (<code>${s%%&quot;$sep&quot;*}</code>, <code>${s%&quot;$sep&quot;*}</code>), <code>{ cmd1; cmd2; } | next</code> grouping, and <code>find ... -print0 | xargs -0</code> for arbitrary filenames.</li>
 <li><strong>Concurrency &amp; Process Management</strong>: GNU <code>parallel</code> (<code>--ungroup</code>, <code>-j</code>, <code>--halt soon,fail=1</code>, <code>bash -c ::: ...</code>), <code>ps aux | grep ... | grep -v grep | awk &#39;{print $2}&#39;</code> process cleanup, and <code>cat ... | dd of=... status=progress</code> streaming.</li>
 <li><strong>CLI Parsing</strong>: Standard POSIX <code>getopts</code> with leading <code>:</code> optstrings (<code>while getopts &#39;:abc:d:&#39; name</code>).</li>
+</ul>
+<h3 id="Web-Scraping"><a href="#Web-Scraping" class="headerlink" title="Web Scraping"></a>Web Scraping</h3><ul>
+<li><strong>Snapshot-first Workflow</strong>: Save raw snapshots first and parse later; spot-check representative pages before designing to map structural variability, missing fields, and edge cases.</li>
+<li><strong>Faithful Raw Layer</strong>: Mirror the page’s headings and groupings 1:1 for traceability; preserve original display strings and allow null for absent fields—no lossy cleanup, type coercion, or derived values—deferring domain normalization downstream.</li>
+<li><strong>DOM-driven Extraction</strong>: Prefer DOM anchors and XPath over regex or ad-hoc string operations; traverse root-to-child nodes in one pass; validate extractors across the corpus (null coverage, suspicious values) and refine scripts, schemas, and data iteratively.</li>
 </ul>
 
                 
